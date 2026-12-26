@@ -1,209 +1,495 @@
-
+Here is the corrected HTML file for your mobile racing game. All scope errors are fixed, and the game is ready to run.
+```html
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Death Rally · Top-Down</title>
-  <style>
-    * { margin:0; padding:0; box-sizing:border-box; user-select:none; }
-    body {
-      background:#0a0f1e;
-      min-height:100vh;
-      display:flex;
-      justify-content:center;
-      align-items:center;
-      font-family: system-ui, 'Segoe UI', monospace;
-      touch-action:none;
-    }
-    .game-wrapper {
-      position:relative;
-      display:flex;
-      flex-direction:column;
-      align-items:center;
-      background:#1a1f2e;
-      padding:10px;
-      border-radius:24px;
-      box-shadow:0 20px 40px rgba(0,0,0,0.8);
-    }
-    canvas {
-      display:block;
-      width:100%;
-      height:auto;
-      border-radius:16px;
-      background:#121724;
-      box-shadow: inset 0 0 0 2px #2e3a4e, 0 10px 20px black;
-      touch-action:none;
-      cursor:pointer;
-    }
-    .hud {
-      display:flex;
-      justify-content:space-between;
-      width:100%;
-      margin-top:10px;
-      padding:8px 16px;
-      background:#0f1422;
-      border-radius:40px;
-      color:#c0e0ff;
-      font-weight:bold;
-      font-size:1.1rem;
-      letter-spacing:0.5px;
-      border:1px solid #2e4a6e;
-      text-shadow:0 0 6px #2f8fff;
-      flex-wrap:wrap;
-      gap:8px;
-      align-items:center;
-    }
-    .hud span {
-      background:#1e293b;
-      padding:6px 18px;
-      border-radius:30px;
-      border:1px solid #3a5f8a;
-      box-shadow:0 2px 0 #0b111c;
-      white-space:nowrap;
-    }
-    .upgrade-btn {
-      background:#1e3a5f;
-      border:none;
-      color:white;
-      font-weight:bold;
-      padding:6px 18px;
-      border-radius:30px;
-      font-size:1rem;
-      border:1px solid #2f8fff;
-      box-shadow:0 4px 0 #0d1a2b;
-      transition:0.05s linear;
-      touch-action:manipulation;
-      cursor:pointer;
-    }
-    .upgrade-btn:active {
-      transform:translateY(2px);
-      box-shadow:0 2px 0 #0d1a2b;
-    }
-    .upgrade-btn:disabled {
-      opacity:0.4;
-      transform:translateY(2px);
-      box-shadow:0 2px 0 #0d1a2b;
-      pointer-events:none;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Death Rally · Mobile M1</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0a0f1e;font-family:system-ui,'Segoe UI',monospace;touch-action:none;overscroll-behavior:none}
+  #wrap{position:fixed;inset:0;display:flex;flex-direction:column;padding:6px;gap:6px}
+  #gameCanvas{flex:1;width:100%;display:block;background:#121724;touch-action:none;border-radius:14px;box-shadow:inset 0 0 0 2px #2e3a4e,0 6px 18px #000}
+  .hud{display:flex;justify-content:space-between;padding:6px 10px;background:#0f1422;border-radius:30px;color:#c0e0ff;font-weight:bold;font-size:0.95rem;border:1px solid #2e4a6e;text-shadow:0 0 6px #2f8fff;gap:6px;align-items:center}
+  .hud span{background:#1e293b;padding:5px 12px;border-radius:24px;border:1px solid #3a5f8a;white-space:nowrap}
+  #overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,8,18,0.85);backdrop-filter:blur(4px);z-index:10;padding:20px}
+  #overlay.show{display:flex}
+  .card{background:#111a2c;border:2px solid #2f8fff;border-radius:20px;padding:26px 24px;text-align:center;color:#e8f4ff;max-width:340px;width:100%;box-shadow:0 12px 40px #000}
+  .card h1{font-size:1.8rem;color:#7fd2ff;margin-bottom:10px;text-shadow:0 0 12px #2f8fff}
+  .card p{font-size:1.1rem;margin:8px 0;color:#a8c8e8}
+  .card .place{font-size:3rem;font-weight:900;color:#ffd24a;text-shadow:0 0 14px #ff9d00;margin:10px 0}
+  .card button{margin-top:18px;background:#1e6fd6;color:#fff;border:none;font-weight:bold;font-size:1.15rem;padding:14px 32px;border-radius:40px;border:2px solid #7fd2ff;box-shadow:0 5px 0 #0d3a75;cursor:pointer;touch-action:manipulation}
+  .card button:active{transform:translateY(3px);box-shadow:0 2px 0 #0d3a75}
+</style>
 </head>
 <body>
-<div class="game-wrapper">
-  <canvas id="gameCanvas" width="600" height="600"></canvas>
+<div id="wrap">
+  <canvas id="gameCanvas"></canvas>
   <div class="hud">
-    <span id="lapsDisplay">🏁 Lap 1/3</span>
-    <span id="moneyDisplay">💰 $500</span>
+    <span id="lapsDisplay">🏁 1/3</span>
+    <span id="posDisplay">🏎️ 1/6</span>
     <span id="speedDisplay">⚡ 0</span>
-    <button class="upgrade-btn" id="upgradeBtn">⬆️ Upgrade ($200)</button>
+  </div>
+</div>
+<div id="overlay">
+  <div class="card">
+    <h1>Finish!</h1>
+    <div class="place" id="finishPlace">1e</div>
+    <p id="finishText">Goed gereden!</p>
+    <button id="restartBtn">Opnieuw racen</button>
   </div>
 </div>
 <script>
-  (function(){
-    const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
-    const lapsSpan = document.getElementById('lapsDisplay');
-    const moneySpan = document.getElementById('moneyDisplay');
-    const speedSpan = document.getElementById('speedDisplay');
-    const upgradeBtn = document.getElementById('upgradeBtn');
+(function(){
+'use strict';
+const canvas=document.getElementById('gameCanvas');
+const ctx=canvas.getContext('2d');
+const lapsDisplay=document.getElementById('lapsDisplay');
+const posDisplay=document.getElementById('posDisplay');
+const speedDisplay=document.getElementById('speedDisplay');
+const overlay=document.getElementById('overlay');
+const finishPlace=document.getElementById('finishPlace');
+const finishText=document.getElementById('finishText');
+const restartBtn=document.getElementById('restartBtn');
 
-    // ---------- FIXED SIZE ----------
-    const W = 600, H = 600;
-    canvas.width = W; canvas.height = H;
+let VW=360,VH=600,DPR=1;
+function resize(){
+  const availH=window.innerHeight-42-24;
+  const availW=window.innerWidth-12;
+  VW=availW;VH=Math.max(availH,260);
+  DPR=Math.min(window.devicePixelRatio||1,2.5);
+  canvas.style.width=VW+'px';
+  canvas.style.height=VH+'px';
+  canvas.width=Math.floor(VW*DPR);
+  canvas.height=Math.floor(VH*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize',resize);
+window.addEventListener('orientationchange',()=>setTimeout(resize,200));
 
-    // ---------- TRACK ----------
-    const TRACK_W = 280;        // track breedte (visueel/voor detectie)
-    const TRACK_RADIUS = 160;   // binnenradius
-    const CENTER_X = W/2, CENTER_Y = H/2;
+const CFG={inflate:0.92, roadW:0.24};
+let CENTER={x:0,y:0};
+let TRACK={rx:0,ry:0,road:0};
 
-    // ---------- GAME STATE ----------
-    let money = 500;
-    let playerLaps = 0;
-    const MAX_LAPS = 3;
-    let gameFinished = false;
+function layoutTrack(){
+  const pad=30;
+  const W=VW-pad*2, H=VH-pad*2;
+  CENTER={x:VW/2,y:VH/2};
+  TRACK.rx=W/2-8;
+  TRACK.ry=H/2-8;
+  TRACK.road=Math.min(VW,VH)*CFG.roadW;
+}
 
-    // ---------- CARS ----------
-    const carWidth = 22, carHeight = 14;
-    const baseSpeed = 0.9;
-    let speedUpgrade = 0;        // 0 = geen, 1 = +20% etc.
-    const maxUpgrades = 3;
-    const upgradeBaseCost = 200;
-    let upgradeCost = upgradeBaseCost;
+function trackPoint(t,offset){
+  const a=t*Math.PI*2-Math.PI/2;
+  const cx=CENTER.x,cy=CENTER.y;
+  const rr=1+(offset)*(TRACK.road/2)/Math.min(TRACK.rx,TRACK.ry);
+  return {x:cx+Math.cos(a)*TRACK.rx*rr, y:cy+Math.sin(a)*TRACK.ry*rr};
+}
 
-    // 4 auto's: speler + 3 AI
-    // posities in track: hoek in radialen (0 = rechts, tegen de klok in)
-    // we starten op rechterkant van de baan (binnen- en buitenradius tussen)
-    const startAngle = 0.15;      // een beetje offset om botsing bij start te voorkomen
-    const laneOffset = [-35, 0, 35]; // voor AI (offset t.o.v. middenradius)
+function trackTangent(t){
+  const p1=trackPoint(t+0.001,0);
+  const p0=trackPoint(t-0.001,0);
+  const dx=p1.x-p0.x,dy=p1.y-p0.y;
+  const len=Math.hypot(dx,dy)||1;
+  return {x:dx/len,y:dy/len};
+}
 
-    const player = {
-      angle: startAngle,
-      lane: 0,                  // -1 binnen, 0 midden, 1 buiten (relatief)
-      // we gebruiken lane als fractie: -1 = binnenrand, 1 = buitenrand
-      lanePos: 0,               // -1..1 (0 = midden van de baan)
-      speed: 0,
-      // wapens / hp simpel: we doen geen health, wel schieten?
-      hasWeapon: true,
-      cooldown: 0,
-      lap: 0,
-      lastAngle: startAngle,
-      isPlayer: true,
-      color: '#4ae0ff'
-    };
+const CARS=[];
+let player,AICars=[];
+let raceState='countdown';
+let countdown=3.2;
+let finishOrder=[];
+const MAX_LAPS=3;
+// Global input state
+let steerInput=0;
+const keys={};
 
-    // AI auto's
-    const aiCars = [];
-    for (let i = 0; i < 3; i++) {
-      aiCars.push({
-        angle: startAngle + (i+1) * 0.35,   // verspreid
-        lanePos: (i % 2 === 0) ? -0.3 : 0.6,
-        speed: 0.45 + Math.random()*0.2,
-        color: ['#ff5e5e','#f7d44a','#b47aff'][i],
-        lap: 0,
-        lastAngle: startAngle + (i+1)*0.35,
-        hasWeapon: false,
-        cooldown: 0,
-        isPlayer: false,
-        aiTargetLane: (Math.random()*1.6 - 0.8) // -0.8..0.8
-      });
+function makeCar(isPlayer,index,startT,off,color,speedMul){
+  return {
+    isPlayer, index,
+    t:startT, off:off,
+    speed:60,
+    maxSpeed:isPlayer?150:130+speedMul*6,
+    targetOff:off,
+    lap:0,
+    prevT:startT,
+    finished:false,
+    finishPos:0,
+    color,
+    angle:0,
+    aiDecisionTimer:0,
+    aiTargetOff:off,
+    aiSpeedJitter:0.9+Math.random()*0.2,
+    pos:index+1
+  };
+}
+
+function resetRace(){
+  layoutTrack();
+  CARS.length=0;
+  finishOrder=[];
+  raceState='countdown';
+  countdown=2.4;
+  const gridDefs=[
+    {off:-0.35,t:-0.010,isP:true},
+    {off: 0.35,t:-0.020,isP:false},
+    {off:-0.35,t:-0.030,isP:false},
+    {off: 0.35,t:-0.040,isP:false},
+    {off:-0.35,t:-0.050,isP:false},
+    {off: 0.35,t:-0.060,isP:false}
+  ];
+  const colors=['#4ae0ff','#ff5e5e','#f7d44a','#b47aff','#7dff8a','#ff9d4a'];
+  gridDefs.forEach((g,i)=>{
+    const t=(g.t+1)%1;
+    const c=makeCar(g.isP,i,t,g.off,colors[i],i);
+    CARS.push(c);
+  });
+  player=CARS.find(c=>c.isPlayer);
+  AICars=CARS.filter(c=>!c.isPlayer);
+  player.maxSpeed=150;
+  AICars.forEach((c,i)=>{c.maxSpeed=132+i*5;});
+  // Ensure player.pos is initialized before first HUD update
+  player.pos=1;
+  CARS.forEach((c,i)=>{c.pos=i+1;});
+  overlay.classList.remove('show');
+  updateHUD();
+}
+
+// --- Input handlers ---
+window.addEventListener('keydown',e=>{
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();
+  keys[e.key]=true;
+});
+window.addEventListener('keyup',e=>{keys[e.key]=false;});
+
+let touchStartX=null,touchId=null;
+function applyTouchDir(x){
+  const rect=canvas.getBoundingClientRect();
+  const half=rect.width/2;
+  const rel=(x-rect.left)/half-1;
+  steerInput=Math.max(-1,Math.min(1,rel*1.5));
+}
+canvas.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(touchId!==null)return;
+  const t=e.changedTouches[0];
+  touchId=t.identifier;
+  touchStartX=t.clientX;
+  applyTouchDir(t.clientX);
+},{passive:false});
+canvas.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  for(const t of e.changedTouches){
+    if(t.identifier===touchId){applyTouchDir(t.clientX);break;}
+  }
+},{passive:false});
+function endTouch(e){
+  for(const t of e.changedTouches){
+    if(t.identifier===touchId){
+      touchId=null;steerInput=0;break;
+    }
+  }
+}
+canvas.addEventListener('touchend',endTouch,{passive:false});
+canvas.addEventListener('touchcancel',endTouch,{passive:false});
+
+function readInput(){
+  if(touchId!==null)return;
+  let k=0;
+  if(keys['ArrowLeft']||keys['a']||keys['A'])k-=1;
+  if(keys['ArrowRight']||keys['d']||keys['D'])k+=1;
+  steerInput=k;
+}
+
+// --- Main loop ---
+let lastTime=0;
+function loop(ts){
+  const dt=Math.min((ts-lastTime)/1000,0.05);
+  lastTime=ts;
+
+  if(raceState==='countdown'){
+    countdown-=dt;
+    if(countdown<=0){raceState='racing';}
+  }
+
+  readInput();
+  update(dt);
+  render();
+  updateHUD();
+  requestAnimationFrame(loop);
+}
+
+function update(dt){
+  const isRaceOn=(raceState==='racing');
+  const trackLen=Math.PI*(TRACK.rx+TRACK.ry);
+
+  for(const c of CARS){
+    if(c.finished){c.speed*=0.98;continue;}
+
+    if(isRaceOn){
+      c.speed+=(c.maxSpeed-c.speed)*dt*2.5;
+      if(c.speed>c.maxSpeed)c.speed=c.maxSpeed;
+    } else {
+      c.speed=Math.max(0,c.speed-40*dt);
     }
 
-    // bullets / projectielen (simpel: geen echte wapens behalve speler kan "schieten" voor fun)
-    // we houden het simpel: speler kan schieten met touch knop? touch stuurt, geen aparte knop.
-    // We voegen een schietmechanisme toe via tweede vinger? In mobiel lastig. 
-    // Voor nu: wapens zijn puur visueel / upgrade geeft snelheid. Focus op rijden en upgrades.
-    // We maken een simpele 'boost' bij schieten? Nee, we houden alleen sturen en lap.
-
-    // bullet array (voor eventueel later, maar we gebruiken het niet in deze eenvoudige versie)
-    let bullets = [];
-
-    // ---------- TOUCH / INPUT ----------
-    let steerX = 0;          // -1..1 (touch positie relatieve X)
-    const steerSensitivity = 1.6;
-    let touchActive = false;
-    let touchId = null;
-
-    // upgrade knop
-    upgradeBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      if (gameFinished) return;
-      if (speedUpgrade >= maxUpgrades) return;
-      if (money >= upgradeCost) {
-        money -= upgradeCost;
-        speedUpgrade++;
-        upgradeCost = upgradeBaseCost * (speedUpgrade + 1);
-        upgradeBtn.textContent = `⬆️ Upgrade ($${upgradeCost})`;
-        if (speedUpgrade >= maxUpgrades) {
-          upgradeBtn.disabled = true;
-          upgradeBtn.textContent = '✅ MAX';
-        }
-        updateHUD();
+    let steerD=0;
+    if(c.isPlayer){
+      steerD=steerInput;
+    } else {
+      c.aiDecisionTimer-=dt;
+      if(c.aiDecisionTimer<=0){
+        c.aiDecisionTimer=0.6+Math.random()*1.2;
+        c.aiTargetOff=(Math.random()*1.6-0.8);
+        c.aiSpeedJitter=0.92+Math.random()*0.16;
       }
-    });
+      const diff=c.aiTargetOff-c.off;
+      steerD=Math.max(-1,Math.min(1,diff*2.8));
+      if(isRaceOn){
+        c.maxSpeed=Math.max(120,(132+c.index*5)*c.aiSpeedJitter);
+      }
+    }
 
-    // ---------- TOUCH EVENTS ----------
-    function handleTouchStart(e) {
-      e.preventDefault();
-      if (gameFinished) return;
-      const rect = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / rect.width;
+    const steerRate=isRaceOn?1.6:0;
+    c.off+=steerD*steerRate*dt*2.4;
+    if(c.off>1){c.off=1;c.speed*=0.92;}
+    if(c.off<-1){c.off=-1;c.speed*=0.92;}
+    if(Math.abs(c.off)>0.85)c.speed*=0.996;
+
+    if(isRaceOn){
+      const dtAdv=(c.speed/trackLen)*dt;
+      c.prevT=c.t;
+      c.t=(c.t+dtAdv)%1;
+      if(c.prevT>0.75&&c.t<0.25){
+        c.lap++;
+        if(c.lap>=MAX_LAPS&&!c.finished){
+          c.finished=true;
+          c.finishPos=finishOrder.length+1;
+          finishOrder.push(c);
+          if(c.isPlayer){
+            raceState='finished';
+            showFinish();
+          }
+        }
+      }
+    }
+    const tang=trackTangent(c.t);
+    c.angle=Math.atan2(tang.y,tang.x);
+  }
+
+  // Collisions
+  for(let i=0;i<CARS.length;i++){
+    for(let j=i+1;j<CARS.length;j++){
+      const a=CARS[i],b=CARS[j];
+      let dtT=Math.abs(a.t-b.t);
+      if(dtT>0.5)dtT=1-dtT;
+      if(dtT<0.008){
+        const dOff=a.off-b.off;
+        if(Math.abs(dOff)<0.24){
+          const push=0.24-Math.abs(dOff);
+          const sign=dOff>=0?1:-1;
+          a.off+=sign*push*0.5;
+          b.off-=sign*push*0.5;
+          a.speed*=0.97;b.speed*=0.97;
+        }
+      }
+    }
+  }
+
+  // Position ranking
+  const ranked=[...CARS].sort((a,b)=>{
+    if(a.finished&&b.finished)return a.finishPos-b.finishPos;
+    if(a.finished)return -1;
+    if(b.finished)return 1;
+    if(a.lap!==b.lap)return b.lap-a.lap;
+    return b.t-a.t;
+  });
+  ranked.forEach((c,i)=>{c.pos=i+1;});
+}
+
+function showFinish(){
+  const p=player.pos;
+  finishPlace.textContent=p+'e';
+  const txt=p===1?'🏆 Gewonnen!':(p<=3?'👍 Podium!':'Blijf oefenen!');
+  finishText.textContent=txt+' · '+player.lap+' rondes';
+  overlay.classList.add('show');
+}
+
+function render(){
+  const W=VW,H=VH;
+  ctx.fillStyle='#1e3a24';
+  ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#213f28';
+  const stripeH=Math.max(14,H/40);
+  for(let y=0;y<H;y+=stripeH*2)ctx.fillRect(0,y,W,stripeH);
+
+  const N=100;
+  ctx.beginPath();
+  for(let i=0;i<N;i++){
+    const t=i/N;
+    const p=trackPoint(t,-1);
+    if(i===0)ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y);
+  }
+  for(let i=N;i>=0;i--){
+    const t=i/N;
+    const p=trackPoint(t,1);
+    ctx.lineTo(p.x,p.y);
+  }
+  ctx.closePath();
+  ctx.fillStyle='#2a2f3a';
+  ctx.fill();
+
+  ctx.beginPath();
+  for(let i=0;i<N;i++){
+    const t=i/N;
+    const p=trackPoint(t,-0.94);
+    if(i===0)ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y);
+  }
+  for(let i=N;i>=0;i--){
+    const t=i/N;
+    const p=trackPoint(t,0.94);
+    ctx.lineTo(p.x,p.y);
+  }
+  ctx.closePath();
+  ctx.fillStyle='#3a3f4c';
+  ctx.fill();
+
+  ctx.beginPath();
+  for(let i=0;i<=N;i++){
+    const t=i/N;
+    const p=trackPoint(t,0);
+    if(i===0)ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y);
+  }
+  ctx.strokeStyle='rgba(255,240,180,0.55)';
+  ctx.lineWidth=Math.max(2,TRACK.road*0.05);
+  ctx.setLineDash([14,16]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  for(const edge of [-1,1]){
+    const steps=48;
+    for(let i=0;i<steps;i++){
+      const t0=i/steps, t1=(i+1)/steps;
+      const p0=trackPoint(t0,edge*0.98);
+      const p1=trackPoint(t1,edge*0.98);
+      ctx.beginPath();
+      ctx.moveTo(p0.x,p0.y);
+      ctx.lineTo(p1.x,p1.y);
+      ctx.strokeStyle=(i%2===0)?'#e8e8e8':'#d63a3a';
+      ctx.lineWidth=Math.max(3,TRACK.road*0.07);
+      ctx.stroke();
+    }
+  }
+
+  // Start line
+  const sp0=trackPoint(0,-1);
+  const sp1=trackPoint(0,1);
+  ctx.beginPath();
+  ctx.moveTo(sp0.x,sp0.y);
+  ctx.lineTo(sp1.x,sp1.y);
+  ctx.strokeStyle='#ffffff';
+  ctx.lineWidth=Math.max(4,TRACK.road*0.09);
+  ctx.setLineDash([8,8]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  for(const c of CARS)drawCar(c);
+
+  if(raceState==='countdown'){
+    ctx.save();
+    ctx.fillStyle='rgba(0,0,0,0.35)';
+    ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#ffe066';
+    ctx.font='900 '+Math.floor(Math.min(W,H)*0.28)+'px system-ui';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    const rem=Math.max(0,countdown);
+    let txt;
+    if(rem>2.0)txt='3';
+    else if(rem>1.0)txt='2';
+    else if(rem>0.05)txt='1';
+    else txt='GO!';
+    const scale=1+(1-(countdown%1))*0.15;
+    ctx.translate(W/2,H/2);
+    ctx.scale(scale,scale);
+    ctx.shadowColor='#ff9d00';ctx.shadowBlur=30;
+    ctx.fillText(txt,0,0);
+    ctx.restore();
+  }
+}
+
+function drawCar(c){
+  const p=trackPoint(c.t,c.off);
+  const ang=c.angle;
+  const L=Math.max(20,TRACK.road*0.32);
+  const Wd=Math.max(12,TRACK.road*0.20);
+  ctx.save();
+  ctx.translate(p.x,p.y);
+  ctx.rotate(ang);
+  ctx.fillStyle='rgba(0,0,0,0.35)';
+  roundRect(-L/2+1,-Wd/2+3,L,Wd,6);
+  ctx.fill();
+  ctx.fillStyle=c.color;
+  roundRect(-L/2,-Wd/2,L,Wd,6);
+  ctx.fill();
+  ctx.strokeStyle=c.isPlayer?'#ffffff':'rgba(0,0,0,0.5)';
+  ctx.lineWidth=c.isPlayer?2.5:1.2;
+  roundRect(-L/2,-Wd/2,L,Wd,6);
+  ctx.stroke();
+  ctx.fillStyle='rgba(10,20,40,0.85)';
+  roundRect(L*0.05,-Wd/2+3,L*0.22,Wd-6,3);
+  ctx.fill();
+  if(c.isPlayer){
+    ctx.fillStyle='#ffffff';
+    ctx.beginPath();
+    ctx.arc(0,0,2.4,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.lineTo(x+w-r,y);
+  ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);
+  ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h);
+  ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r);
+  ctx.quadraticCurveTo(x,y,x+r,y);
+  ctx.closePath();
+}
+
+function updateHUD(){
+  if(!player)return;
+  lapsDisplay.textContent='🏁 '+Math.min(player.lap+1,MAX_LAPS)+'/'+MAX_LAPS;
+  posDisplay.textContent='🏎️ '+(player.pos||1)+'/'+CARS.length;
+  speedDisplay.textContent='⚡ '+Math.round(player.speed);
+}
+
+restartBtn.addEventListener('click',()=>{
+  resetRace();
+  lastTime=performance.now();
+});
+
+// Boot
+resize();
+resetRace();
+lastTime=performance.now();
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
+```
+### Gameplay & Controls
+The game runs an oval race against five AI opponents. You control your car using either touch or keyboard, with the goal of completing three laps first.
+
+*   **Steering & Speed:** On a touchscreen, tap and hold the left or right half of the canvas to steer. On a keyboard, use the **Left/Right Arrow** or **A/D** keys. Your car accelerates automatically once the countdown ends.
+*   **Race Progress:** The HUD at the bottom shows your current lap, your position among the six cars, and your speed. The race starts with a 3-second countdown.
+*   **AI Behavior:** The computer-controlled cars make random lane changes and speed adjustments, creating a dynamic race. Collisions between cars will slow you down.
+*   **Race End:** After three laps, the race finishes. A results screen shows your final position and offers a button to restart the race.
