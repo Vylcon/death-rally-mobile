@@ -31,8 +31,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0a0f1e;font-family:
 <div id="menu" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,8,18,.88);z-index:11;padding:20px">
 <div class="card"><h1>🏁 Death Rally</h1><p>Kies je track. Sturen: linker/rechter schermhelft.<br>Schieten: 🔥 VUUR-knop. 3 rondes, 6 auto's.</p>
 <button data-track="ovaal">🟢 Ovaal</button><button data-track="nier">🟡 Nier</button><button data-track="acht">🔴 Acht</button>
-<p id="menuInfo"></p></div></div>
-<div id="overlay"><div class="card"><h1 id="ovTitle">Finish!</h1><div class="place" id="ovPlace">1e</div><p id="ovText"></p><button id="ovBtn">Opnieuw racen</button></div></div>
+<p id="menuInfo"></p><div id="shopMenu"></div><button id="resetSave" style="background:#5a1e1e">Reset save</button></div></div>
+<div id="overlay"><div class="card"><h1 id="ovTitle">Finish!</h1><div class="place" id="ovPlace">1e</div><p id="ovText"></p><div id="shop"></div><button id="ovBtn">Opnieuw racen</button><button id="ovMenu">Menu</button></div></div>
 <script>
 'use strict';
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -56,7 +56,18 @@ function trackPoint(t,off){const c=center(t),tg=tangent(t);
 function trackLen(){let l=0,p=center(0);for(let i=1;i<=60;i++){const q=center(i/60);l+=Math.hypot(q.x-p.x,q.y-p.y);p=q;}return l;}
 
 const MAX_LAPS=3,CARS=[];let player,bullets=[],particles=[];
-let state='countdown',countdown=2.4,finishOrder=[],money=500,raceKills=0;
+let state='countdown',countdown=2.4,finishOrder=[],raceKills=0,prizePaid=false;
+let SAVE={money:500,up:{spd:0,arm:0,gun:0,grip:0},races:0};
+try{const r=JSON.parse(localStorage.getItem('dr-save'));if(r&&r.up)SAVE=r;}catch(e){}
+let money=SAVE.money;
+function save(){SAVE.money=money;try{localStorage.setItem('dr-save',JSON.stringify(SAVE));}catch(e){}}
+const UPGRADES={spd:{n:'🚀 Snelheid',p:[200,400,700]},arm:{n:'🛡️ Pantser',p:[250,450,750]},
+ gun:{n:'🔫 Wapen',p:[300,550,900]},grip:{n:'🛞 Grip',p:[180,350,600]}};
+function renderShop(el){el.innerHTML=Object.keys(UPGRADES).map(k=>{
+ const u=UPGRADES[k],lv=SAVE.up[k],max=lv>=3;
+ return '<button data-up="'+k+'" '+(max||money<u.p[lv]?'disabled style="opacity:.45"':'')+'>'+u.n+' Lv'+lv+(max?' MAX':' · $'+u.p[lv])+'</button>';}).join('');
+ el.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const k=b.dataset.up,lv=SAVE.up[k];
+  if(lv<3&&money>=UPGRADES[k].p[lv]){money-=UPGRADES[k].p[lv];SAVE.up[k]++;save();renderShop(el);hud();}});}
 const keys={};let steer=0,steerTouch=null,firing=false,shake=0;
 
 function makeCar(isP,i,t,off,color){return{isP,i,t,off,speed:0,maxSpeed:isP?152:132+i*5,lap:0,prevT:t,
@@ -67,7 +78,11 @@ function resetRace(){layout();CARS.length=0;bullets=[];particles=[];finishOrder=
  const grid=[[-.35,-.015,1],[.35,-.035,0],[-.35,-.055,0],[.35,-.075,0],[-.35,-.095,0],[.35,-.115,0]];
  const cols=['#4ae0ff','#ff5e5e','#f7d44a','#b47aff','#7dff8a','#ff9d4a'];
  grid.forEach((g,i)=>CARS.push(makeCar(!!g[2],i,(g[1]+1)%1,g[0],cols[i])));
- player=CARS[0];$('overlay').classList.remove('show');hud();}
+ player=CARS[0];prizePaid=false;
+ player.maxSpeed=152*(1+.08*SAVE.up.spd);player.maxHp=100+15*SAVE.up.arm;player.hp=player.maxHp;
+ const vex=CARS[1];vex.name='VEX';vex.color='#1a1a22';vex.vex=true;
+ vex.maxHp=100+Math.min(60,SAVE.races*12);vex.hp=vex.maxHp;vex.baseSpeed=140+Math.min(18,SAVE.races*3);
+ $('overlay').classList.remove('show');hud();}
 
 addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[e.key]=true;});
 addEventListener('keyup',e=>keys[e.key]=false);
@@ -84,7 +99,7 @@ fireBtn.addEventListener('mousedown',()=>firing=true);addEventListener('mouseup'
 
 function shoot(c){if(c.cool>0||c.dead>0||state!=='racing')return;c.cool=0.28;
  const p=trackPoint(c.t,c.off),tg=tangent(c.t);
- bullets.push({x:p.x+tg.x*22,y:p.y+tg.y*22,vx:tg.x*520,vy:tg.y*520,owner:c,life:0.9,dmg:c.isP?12:8});}
+ bullets.push({x:p.x+tg.x*22,y:p.y+tg.y*22,vx:tg.x*520,vy:tg.y*520,owner:c,life:0.9,dmg:c.isP?12*(1+.15*SAVE.up.gun):(c.vex?8+Math.min(6,SAVE.races):8)});}
 function explode(c){for(let i=0;i<26;i++){const a=Math.random()*6.28,s=40+Math.random()*160,p=trackPoint(c.t,c.off);
  particles.push({x:p.x,y:p.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.7,col:['#ff9d00','#ff5e5e','#ffd24a','#888'][i%4]});}}
 function damage(victim,owner,dmg){if(victim.dead>0||victim.finished)return;victim.hp-=dmg;victim.speed*=.94;
@@ -110,16 +125,16 @@ function update(dt){
     for(const o of CARS){if(o===c)continue;let d=o.prog-c.prog;
      if(d>0&&d<.025&&Math.abs(o.off-c.off)<.4)c.aiOff=o.off>0?-.65:.65;}
     // verdedigen: speler vlak achter -> lijn dichtmaken
-    const dp=c.prog-player.prog;
+    if(c.vex)c.aiOff=player.off;const dp=c.prog-player.prog;
     if(dp>0&&dp<.02)c.aiOff=player.off*.8;}
    sd=Math.max(-1,Math.min(1,(c.aiOff-c.off)*2.8));
    if(on){const rb=Math.max(-.04,Math.min(.04,(player.prog-c.prog)*.15)); // rubber-band max 4%
-    c.maxSpeed=Math.max(115,(132+c.i*5)*c.aiJit*(1+rb));}
+    c.maxSpeed=Math.max(115,((c.baseSpeed||132+c.i*5))*c.aiJit*(1+rb));}
    // AI schiet vanaf ronde 2 als speler vlak voor hem zit
-   if(on&&c.lap>=1&&Math.random()<dt*.8){let d=player.t-c.t;if(d<0)d+=1;
+   if(on&&(c.vex||c.lap>=1)&&Math.random()<dt*(c.vex?1.6:.8)){let d=player.t-c.t;if(d<0)d+=1;
     if(d<.05&&Math.abs(player.off-c.off)<.35&&player.dead<=0)shoot(c);}}
   if(on){c.speed+=(c.maxSpeed-c.speed)*dt*2.5;}else c.speed=Math.max(0,c.speed-40*dt);
-  c.off+=sd*(on?3.8:0)*dt;
+  c.off+=sd*(on?3.8*(c.isP?1+.1*SAVE.up.grip:1):0)*dt;
   if(c.off>1){c.off=1;c.speed*=.92;}if(c.off<-1){c.off=-1;c.speed*=.92;}
   if(Math.abs(c.off)>.85)c.speed*=.996;
   if(c.hp<40&&on&&Math.random()<dt*20){const p=trackPoint(c.t,c.off);
@@ -148,9 +163,14 @@ function update(dt){
  ranked.forEach((c,i)=>c.pos=i+1);
  shake=Math.max(0,shake-dt*14);
 }
-function showFinish(){const p=player.pos;$('ovPlace').textContent=p+'e';
- $('ovText').textContent=(p===1?'🏆 Gewonnen!':p<=3?'👍 Podium!':'Blijf oefenen!')+' · kills: '+raceKills+' · saldo $'+money;
- $('overlay').classList.add('show');}
+function showFinish(){const p=player.pos;const PRIZES=[500,350,250,180,120,80];
+ if(!prizePaid){prizePaid=true;money+=PRIZES[p-1];SAVE.races++;save();}
+ $('ovPlace').textContent=p+'e';
+ $('ovText').textContent=(p===1?'🏆 Gewonnen!':p<=3?'👍 Podium!':'Blijf oefenen!')+' · prijzengeld $'+PRIZES[p-1]+' · kills: '+raceKills+'<br>⚔️ VEX wordt sterker (race '+(SAVE.races+1)+')';
+ $('ovText').innerHTML=$('ovText').textContent;
+ renderShop($('shop'));$('overlay').classList.add('show');}
+$('ovMenu').onclick=()=>{$('overlay').classList.remove('show');state='menu';
+ $('menu').style.display='flex';menuInfo();};
 $('ovBtn').onclick=()=>resetRace();
 
 function render(){ctx.save();
@@ -194,6 +214,8 @@ function drawCar(c){const p=trackPoint(c.t,c.off),L=Math.max(22,ROAD*.34),W=Math
  ctx.restore();
  // HP-balk
  ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(p.x-16,p.y-W-12,32,5);
+ if(c.name){ctx.fillStyle='#ff5e5e';ctx.font='900 11px system-ui';ctx.textAlign='center';
+  ctx.fillText('⚔️'+c.name,p.x,p.y-W-16);}
  ctx.fillStyle=c.hp>50?'#7dff8a':c.hp>25?'#ffd24a':'#ff5e5e';
  ctx.fillRect(p.x-16,p.y-W-12,32*Math.max(0,c.hp)/c.maxHp,5);}
 function hud(){$('hLap').textContent='🏁 '+Math.min(player.lap+1,MAX_LAPS)+'/'+MAX_LAPS;
@@ -205,7 +227,12 @@ function loop(ts){const dt=Math.min((ts-last)/1000,.05);last=ts;update(dt);rende
 resize();resetRace();state='menu';
 document.querySelectorAll('[data-track]').forEach(b=>b.onclick=()=>{TRACK=b.dataset.track;
  $('menu').style.display='none';resetRace();});
+function menuInfo(){$('menuInfo').innerHTML='💰 $'+money+' · races: '+SAVE.races+' · ⚔️ VEX level '+(SAVE.races+1);
+ renderShop($('shopMenu'));}
+menuInfo();
+$('resetSave').onclick=()=>{SAVE={money:500,up:{spd:0,arm:0,gun:0,grip:0},races:0};money=500;save();menuInfo();hud();};
 if(Q.has('autotest')||Q.has('track'))$('menu').style.display='none';
+if(Q.has('shop')){$('menu').style.display='flex';state='menu';}
 if(Q.has('autotest')){ // QA: vuur aan, tegenstander vlak voor speler
  setTimeout(()=>{state='racing';$('menu').style.display='none';countdown=0;firing=true;
   const v=CARS[1];v.t=(player.t+.03)%1;v.off=player.off;v.hp=24;},400);}
