@@ -1,0 +1,209 @@
+
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Death Rally · Top-Down</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; user-select:none; }
+    body {
+      background:#0a0f1e;
+      min-height:100vh;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      font-family: system-ui, 'Segoe UI', monospace;
+      touch-action:none;
+    }
+    .game-wrapper {
+      position:relative;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      background:#1a1f2e;
+      padding:10px;
+      border-radius:24px;
+      box-shadow:0 20px 40px rgba(0,0,0,0.8);
+    }
+    canvas {
+      display:block;
+      width:100%;
+      height:auto;
+      border-radius:16px;
+      background:#121724;
+      box-shadow: inset 0 0 0 2px #2e3a4e, 0 10px 20px black;
+      touch-action:none;
+      cursor:pointer;
+    }
+    .hud {
+      display:flex;
+      justify-content:space-between;
+      width:100%;
+      margin-top:10px;
+      padding:8px 16px;
+      background:#0f1422;
+      border-radius:40px;
+      color:#c0e0ff;
+      font-weight:bold;
+      font-size:1.1rem;
+      letter-spacing:0.5px;
+      border:1px solid #2e4a6e;
+      text-shadow:0 0 6px #2f8fff;
+      flex-wrap:wrap;
+      gap:8px;
+      align-items:center;
+    }
+    .hud span {
+      background:#1e293b;
+      padding:6px 18px;
+      border-radius:30px;
+      border:1px solid #3a5f8a;
+      box-shadow:0 2px 0 #0b111c;
+      white-space:nowrap;
+    }
+    .upgrade-btn {
+      background:#1e3a5f;
+      border:none;
+      color:white;
+      font-weight:bold;
+      padding:6px 18px;
+      border-radius:30px;
+      font-size:1rem;
+      border:1px solid #2f8fff;
+      box-shadow:0 4px 0 #0d1a2b;
+      transition:0.05s linear;
+      touch-action:manipulation;
+      cursor:pointer;
+    }
+    .upgrade-btn:active {
+      transform:translateY(2px);
+      box-shadow:0 2px 0 #0d1a2b;
+    }
+    .upgrade-btn:disabled {
+      opacity:0.4;
+      transform:translateY(2px);
+      box-shadow:0 2px 0 #0d1a2b;
+      pointer-events:none;
+    }
+  </style>
+</head>
+<body>
+<div class="game-wrapper">
+  <canvas id="gameCanvas" width="600" height="600"></canvas>
+  <div class="hud">
+    <span id="lapsDisplay">🏁 Lap 1/3</span>
+    <span id="moneyDisplay">💰 $500</span>
+    <span id="speedDisplay">⚡ 0</span>
+    <button class="upgrade-btn" id="upgradeBtn">⬆️ Upgrade ($200)</button>
+  </div>
+</div>
+<script>
+  (function(){
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const lapsSpan = document.getElementById('lapsDisplay');
+    const moneySpan = document.getElementById('moneyDisplay');
+    const speedSpan = document.getElementById('speedDisplay');
+    const upgradeBtn = document.getElementById('upgradeBtn');
+
+    // ---------- FIXED SIZE ----------
+    const W = 600, H = 600;
+    canvas.width = W; canvas.height = H;
+
+    // ---------- TRACK ----------
+    const TRACK_W = 280;        // track breedte (visueel/voor detectie)
+    const TRACK_RADIUS = 160;   // binnenradius
+    const CENTER_X = W/2, CENTER_Y = H/2;
+
+    // ---------- GAME STATE ----------
+    let money = 500;
+    let playerLaps = 0;
+    const MAX_LAPS = 3;
+    let gameFinished = false;
+
+    // ---------- CARS ----------
+    const carWidth = 22, carHeight = 14;
+    const baseSpeed = 0.9;
+    let speedUpgrade = 0;        // 0 = geen, 1 = +20% etc.
+    const maxUpgrades = 3;
+    const upgradeBaseCost = 200;
+    let upgradeCost = upgradeBaseCost;
+
+    // 4 auto's: speler + 3 AI
+    // posities in track: hoek in radialen (0 = rechts, tegen de klok in)
+    // we starten op rechterkant van de baan (binnen- en buitenradius tussen)
+    const startAngle = 0.15;      // een beetje offset om botsing bij start te voorkomen
+    const laneOffset = [-35, 0, 35]; // voor AI (offset t.o.v. middenradius)
+
+    const player = {
+      angle: startAngle,
+      lane: 0,                  // -1 binnen, 0 midden, 1 buiten (relatief)
+      // we gebruiken lane als fractie: -1 = binnenrand, 1 = buitenrand
+      lanePos: 0,               // -1..1 (0 = midden van de baan)
+      speed: 0,
+      // wapens / hp simpel: we doen geen health, wel schieten?
+      hasWeapon: true,
+      cooldown: 0,
+      lap: 0,
+      lastAngle: startAngle,
+      isPlayer: true,
+      color: '#4ae0ff'
+    };
+
+    // AI auto's
+    const aiCars = [];
+    for (let i = 0; i < 3; i++) {
+      aiCars.push({
+        angle: startAngle + (i+1) * 0.35,   // verspreid
+        lanePos: (i % 2 === 0) ? -0.3 : 0.6,
+        speed: 0.45 + Math.random()*0.2,
+        color: ['#ff5e5e','#f7d44a','#b47aff'][i],
+        lap: 0,
+        lastAngle: startAngle + (i+1)*0.35,
+        hasWeapon: false,
+        cooldown: 0,
+        isPlayer: false,
+        aiTargetLane: (Math.random()*1.6 - 0.8) // -0.8..0.8
+      });
+    }
+
+    // bullets / projectielen (simpel: geen echte wapens behalve speler kan "schieten" voor fun)
+    // we houden het simpel: speler kan schieten met touch knop? touch stuurt, geen aparte knop.
+    // We voegen een schietmechanisme toe via tweede vinger? In mobiel lastig. 
+    // Voor nu: wapens zijn puur visueel / upgrade geeft snelheid. Focus op rijden en upgrades.
+    // We maken een simpele 'boost' bij schieten? Nee, we houden alleen sturen en lap.
+
+    // bullet array (voor eventueel later, maar we gebruiken het niet in deze eenvoudige versie)
+    let bullets = [];
+
+    // ---------- TOUCH / INPUT ----------
+    let steerX = 0;          // -1..1 (touch positie relatieve X)
+    const steerSensitivity = 1.6;
+    let touchActive = false;
+    let touchId = null;
+
+    // upgrade knop
+    upgradeBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (gameFinished) return;
+      if (speedUpgrade >= maxUpgrades) return;
+      if (money >= upgradeCost) {
+        money -= upgradeCost;
+        speedUpgrade++;
+        upgradeCost = upgradeBaseCost * (speedUpgrade + 1);
+        upgradeBtn.textContent = `⬆️ Upgrade ($${upgradeCost})`;
+        if (speedUpgrade >= maxUpgrades) {
+          upgradeBtn.disabled = true;
+          upgradeBtn.textContent = '✅ MAX';
+        }
+        updateHUD();
+      }
+    });
+
+    // ---------- TOUCH EVENTS ----------
+    function handleTouchStart(e) {
+      e.preventDefault();
+      if (gameFinished) return;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
