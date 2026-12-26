@@ -28,6 +28,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0a0f1e;font-family:
 <div class="hud"><span id="hLap">🏁 1/3</span><span id="hPos">🏎️ 1/6</span><span id="hHp">❤️ 100</span><span id="hMoney">💰 $500</span><span id="hSpd">⚡ 0</span></div>
 </div>
 <button id="fire">🔥<br>VUUR</button>
+<div id="menu" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,8,18,.88);z-index:11;padding:20px">
+<div class="card"><h1>🏁 Death Rally</h1><p>Kies je track. Sturen: linker/rechter schermhelft.<br>Schieten: 🔥 VUUR-knop. 3 rondes, 6 auto's.</p>
+<button data-track="ovaal">🟢 Ovaal</button><button data-track="nier">🟡 Nier</button><button data-track="acht">🔴 Acht</button>
+<p id="menuInfo"></p></div></div>
 <div id="overlay"><div class="card"><h1 id="ovTitle">Finish!</h1><div class="place" id="ovPlace">1e</div><p id="ovText"></p><button id="ovBtn">Opnieuw racen</button></div></div>
 <script>
 'use strict';
@@ -39,12 +43,17 @@ function resize(){VW=innerWidth-12;VH=Math.max(innerHeight-66,260);const d=Math.
  cv.style.width=VW+'px';cv.style.height=VH+'px';cv.width=VW*d;cv.height=VH*d;ctx.setTransform(d,0,0,d,0,0);layout();}
 addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,200));
 
-let CX=0,CY=0,RX=0,RY=0,ROAD=0;
-function layout(){CX=VW/2;CY=VH/2;RX=VW/2-38;RY=VH/2-38;ROAD=Math.min(VW,VH)*0.24;}
-function trackPoint(t,off){const a=t*Math.PI*2-Math.PI/2;
- const rr=1+off*(ROAD/2)/Math.min(RX,RY);
- return{x:CX+Math.cos(a)*RX*rr,y:CY+Math.sin(a)*RY*rr};}
-function tangent(t){const a=trackPoint(t+.001,0),b=trackPoint(t-.001,0),dx=a.x-b.x,dy=a.y-b.y,l=Math.hypot(dx,dy)||1;return{x:dx/l,y:dy/l};}
+let CX=0,CY=0,RX=0,RY=0,ROAD=0,TRACK=Q.get('track')||'ovaal';
+function layout(){CX=VW/2;CY=VH/2;RX=VW/2-42;RY=VH/2-42;ROAD=Math.min(VW,VH)*0.23;}
+function center(t){const a=t*Math.PI*2-Math.PI/2;let x,y;
+ if(TRACK==='acht'){x=Math.sin(a)*RX*0.82;y=Math.sin(a)*Math.cos(a)*RY*1.8;}
+ else if(TRACK==='nier'){const r=1+0.30*Math.sin(a);x=Math.cos(a)*RX*r*0.88;y=Math.sin(a)*RY*(1-0.12*Math.cos(a));}
+ else{x=Math.cos(a)*RX;y=Math.sin(a)*RY;}
+ return{x:CX+x,y:CY+y};}
+function tangent(t){const a=center(t+.0015),b=center(t-.0015),dx=a.x-b.x,dy=a.y-b.y,l=Math.hypot(dx,dy)||1;return{x:dx/l,y:dy/l};}
+function trackPoint(t,off){const c=center(t),tg=tangent(t);
+ return{x:c.x-tg.y*off*ROAD/2,y:c.y+tg.x*off*ROAD/2};}
+function trackLen(){let l=0,p=center(0);for(let i=1;i<=60;i++){const q=center(i/60);l+=Math.hypot(q.x-p.x,q.y-p.y);p=q;}return l;}
 
 const MAX_LAPS=3,CARS=[];let player,bullets=[],particles=[];
 let state='countdown',countdown=2.4,finishOrder=[],money=500,raceKills=0;
@@ -52,7 +61,7 @@ const keys={};let steer=0,steerTouch=null,firing=false,shake=0;
 
 function makeCar(isP,i,t,off,color){return{isP,i,t,off,speed:0,maxSpeed:isP?152:132+i*5,lap:0,prevT:t,
  finished:false,finishPos:0,color,angle:0,pos:i+1,hp:100,maxHp:100,cool:0,dead:0,
- aiTimer:0,aiOff:off,aiJit:1};}
+ aiTimer:0,aiOff:off,aiJit:1,prog:t-1,cp:0};}
 function resetRace(){layout();CARS.length=0;bullets=[];particles=[];finishOrder=[];raceKills=0;
  state='countdown';countdown=2.4;
  const grid=[[-.35,-.015,1],[.35,-.035,0],[-.35,-.055,0],[.35,-.075,0],[-.35,-.095,0],[.35,-.115,0]];
@@ -85,7 +94,7 @@ function damage(victim,owner,dmg){if(victim.dead>0||victim.finished)return;victi
 
 function update(dt){
  if(state==='countdown'){countdown-=dt;if(countdown<=0)state='racing';}
- const on=state==='racing',trackLen=Math.PI*(RX+RY);
+ const on=state==='racing',TL=trackLen();
  if(steerTouch===null){steer=(keys.ArrowLeft||keys.a?-1:0)+(keys.ArrowRight||keys.d?1:0);}
  if(on&&(firing||keys[' ']))shoot(player);
  for(const c of CARS){
@@ -95,9 +104,17 @@ function update(dt){
   let sd=0;
   if(c.isP){sd=steer;}
   else{c.aiTimer-=dt;
-   if(c.aiTimer<=0){c.aiTimer=.6+Math.random()*1.2;c.aiOff=Math.random()*1.6-.8;c.aiJit=.92+Math.random()*.16;}
+   if(c.aiTimer<=0){c.aiTimer=.5+Math.random();c.aiJit=.94+Math.random()*.12;
+    c.aiOff=Math.random()<.12?(Math.random()*2-1):(Math.random()*1.2-.6); // soms foutje
+    // inhalen: auto vlak voor -> andere kant op
+    for(const o of CARS){if(o===c)continue;let d=o.prog-c.prog;
+     if(d>0&&d<.025&&Math.abs(o.off-c.off)<.4)c.aiOff=o.off>0?-.65:.65;}
+    // verdedigen: speler vlak achter -> lijn dichtmaken
+    const dp=c.prog-player.prog;
+    if(dp>0&&dp<.02)c.aiOff=player.off*.8;}
    sd=Math.max(-1,Math.min(1,(c.aiOff-c.off)*2.8));
-   if(on)c.maxSpeed=Math.max(118,(132+c.i*5)*c.aiJit);
+   if(on){const rb=Math.max(-.04,Math.min(.04,(player.prog-c.prog)*.15)); // rubber-band max 4%
+    c.maxSpeed=Math.max(115,(132+c.i*5)*c.aiJit*(1+rb));}
    // AI schiet vanaf ronde 2 als speler vlak voor hem zit
    if(on&&c.lap>=1&&Math.random()<dt*.8){let d=player.t-c.t;if(d<0)d+=1;
     if(d<.05&&Math.abs(player.off-c.off)<.35&&player.dead<=0)shoot(c);}}
@@ -107,8 +124,11 @@ function update(dt){
   if(Math.abs(c.off)>.85)c.speed*=.996;
   if(c.hp<40&&on&&Math.random()<dt*20){const p=trackPoint(c.t,c.off);
    particles.push({x:p.x,y:p.y,vx:(Math.random()-.5)*20,vy:-30,life:.8,col:'#555'});}
-  if(on){c.prevT=c.t;c.t=(c.t+(c.speed/trackLen)*dt)%1;
-   if(c.prevT>.75&&c.t<.25){c.lap++;
+  if(on){c.prevT=c.t;c.t=(c.t+(c.speed/TL)*dt)%1;
+   let d=c.t-c.prevT;if(d<-.5)d+=1;if(d>.5)d-=1;if(d>0)c.prog+=d;
+   const quarter=Math.floor(c.t*4);
+   if(quarter===(c.cp+1)%4)c.cp=quarter; // checkpoints in volgorde
+   if(c.prevT>.75&&c.t<.25&&c.cp===3){c.cp=0;c.lap++;
     if(c.lap>=MAX_LAPS&&!c.finished){c.finished=true;c.finishPos=finishOrder.length+1;finishOrder.push(c);
      if(c.isP){state='finished';showFinish();}}}}
   const tg=tangent(c.t);c.angle=Math.atan2(tg.y,tg.x);}
@@ -124,7 +144,7 @@ function update(dt){
  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}
  particles=particles.filter(p=>p.life>0);
  const ranked=[...CARS].sort((a,b)=>a.finished&&b.finished?a.finishPos-b.finishPos:
-  a.finished?-1:b.finished?1:a.lap!==b.lap?b.lap-a.lap:b.t-a.t);
+  a.finished?-1:b.finished?1:b.prog-a.prog);
  ranked.forEach((c,i)=>c.pos=i+1);
  shake=Math.max(0,shake-dt*14);
 }
@@ -182,9 +202,12 @@ function hud(){$('hLap').textContent='🏁 '+Math.min(player.lap+1,MAX_LAPS)+'/'
 
 let last=performance.now();
 function loop(ts){const dt=Math.min((ts-last)/1000,.05);last=ts;update(dt);render();hud();requestAnimationFrame(loop);}
-resize();resetRace();
+resize();resetRace();state='menu';
+document.querySelectorAll('[data-track]').forEach(b=>b.onclick=()=>{TRACK=b.dataset.track;
+ $('menu').style.display='none';resetRace();});
+if(Q.has('autotest')||Q.has('track'))$('menu').style.display='none';
 if(Q.has('autotest')){ // QA: vuur aan, tegenstander vlak voor speler
- setTimeout(()=>{state='racing';countdown=0;firing=true;
+ setTimeout(()=>{state='racing';$('menu').style.display='none';countdown=0;firing=true;
   const v=CARS[1];v.t=(player.t+.03)%1;v.off=player.off;v.hp=24;},400);}
 window.__DR={get state(){return state},get cars(){return CARS},get player(){return player},get money(){return money}};
 requestAnimationFrame(loop);
