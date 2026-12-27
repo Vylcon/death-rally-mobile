@@ -1,0 +1,271 @@
+Je bent een game-developer lane. Lever ALLEEN complete werkende HTML-code, geen uitleg, geen markdown. Eén bestand, inline CSS+JS, geen externe assets. Max 14.000 tekens, compact, brace-balans controleren, eindig met </script></body></html>.
+
+M2 WAPENS: breid onderstaande M1-code (gritty variant, door jou gebouwd) uit tot volledige nieuwe index.html. Behoud race/countdown/3 rondes/positie/camera/minimap/HUD, en fix verplicht deze M1-gebreken:
+1. Knoppen in ÉÉN rij onderaan, elk max 64px breed, alles zichtbaar in 390px: ◀ ▶ VUUR REM GAS (labels exact zo). Multitouch: sturen+gas+vuren tegelijk (pointer events per knop).
+2. Minimap volledig binnen scherm rechtsboven, HUD linksboven, geen overlap.
+3. Geen pile-up: grid met ruime tussenruimte, AI met eigen lane-offset en separation (stuur weg van auto vlak voor je), botsingen duwen zacht weg i.p.v. vastlopen.
+Nieuw in M2:
+- VUUR schiet kogels in rijrichting (tracers, muzzle flash), cooldown 0,28s, spatie op desktop.
+- Elke auto 100 HP, HP-balk boven auto's + speler-HP in HUD. Schade 12 per treffer, vonken bij hit.
+- 0 HP = explosie (deeltjes + rook), respawn na 3s op baan met 50 HP, kill levert $100, geld in HUD.
+- AI schiet vanaf ronde 2 af en toe op auto voor zich (niet constant, met spreiding).
+- Gritty look versterken: donker versleten asfalt, bruine dirt eromheen, bandenstapel-randen, olievlekken.
+- Eerste frame: baan + 6 auto's + countdown zichtbaar. Positie altijd 1..6.
+Antwoord = alleen volledige HTML.
+
+=== M1 BASISCODE ===
+<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>GRITTY RACE</title><style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#1a1208;font-family:system-ui,Arial,sans-serif;touch-action:none}
+#c{position:fixed;inset:0;display:block;width:100%;height:100%}
+#hud{position:fixed;top:0;left:0;right:0;padding:8px 10px;color:#e8dcc0;font-weight:bold;font-size:13px;text-shadow:1px 1px 2px #000;pointer-events:none;z-index:5}
+#mm{position:fixed;top:8px;right:8px;width:128px;height:88px;border:2px solid #8b6b3a;background:rgba(20,14,6,.7);z-index:6;border-radius:4px}
+#btnbar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:12px;z-index:10;pointer-events:none}
+.bl,.br{display:flex;gap:10px;pointer-events:auto}
+.btn{width:78px;height:78px;border-radius:50%;background:linear-gradient(180deg,#4a3a22,#2a1e10);border:3px solid #8b6b3a;color:#e8dcc0;font-size:15px;font-weight:bold;display:flex;align-items:center;justify-content:center;font-family:inherit;touch-action:none}
+.btn:active,.btn.on{background:linear-gradient(180deg,#c9a94e,#8b6b3a);color:#1a1208}
+#btngas{background:linear-gradient(180deg,#3a5a2a,#1e3018);border-color:#7aa84e}
+#btnbrk{background:linear-gradient(180deg,#5a2a2a,#301818);border-color:#a84e4e}
+#ovl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#e8dcc0;font-size:48px;font-weight:bold;text-shadow:3px 3px 6px #000;z-index:20;pointer-events:none;text-align:center}
+#ovl.small{font-size:22px}
+#ovl.tap{pointer-events:auto;background:rgba(10,6,2,.75);font-size:20px;cursor:pointer}
+#ovl b{color:#c9a94e;font-size:60px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<canvas id="mm" width="128" height="88"></canvas>
+<div id="ovl"><b>3</b></div>
+<div id="btnbar">
+<div class="bl"><button class="btn" id="btnL">◀</button><button class="btn" id="btnR">▶</button></div>
+<div class="br"><button class="btn" id="btnbrk">REM</button><button class="btn" id="btngas">GAS</button></div>
+</div>
+<script>
+"use strict";
+const cv=document.getElementById("c"),cx=cv.getContext("2d"),mmc=document.getElementById("mm"),mxc=mmc.getContext("2d");
+const hud=document.getElementById("hud"),ovl=document.getElementById("ovl");
+let W=390,H=844,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);}
+addEventListener("resize",resize);resize();
+
+const WW=2400,WH=1600;
+const track={cx:WW/2,cy:WH/2,rx:900,ry:560,iw:180,ow:340};
+const keys={};
+addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=1;if(e.key.startsWith("Arrow"))e.preventDefault();});
+addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=0;});
+const touch={l:0,r:0,g:0,b:0};
+function bindBtn(id,k){const el=document.getElementById(id);const on=e=>{e.preventDefault();touch[k]=1;el.classList.add("on")};const off=e=>{e.preventDefault();touch[k]=0;el.classList.remove("on")};
+el.addEventListener("pointerdown",on);el.addEventListener("pointerup",off);el.addEventListener("pointercancel",off);el.addEventListener("pointerleave",off);}
+bindBtn("btnL","l");bindBtn("btnR","r");bindBtn("btngas","g");bindBtn("btnbrk","b");
+
+function ang(t){return t*Math.PI*2;}
+function pos(t,r){return{x:track.cx+Math.cos(ang(t))*track.rx*((track.iw+track.ow)/2/track.rx+0.02)*1+r*Math.cos(ang(t)+Math.PI/2)*(track.ow-track.iw)/2, y:track.cy+Math.sin(ang(t))*track.ry*((track.iw+track.ow)/2/track.ry+0.02)*1+r*Math.sin(ang(t)+Math.PI/2)*(track.ow-track.iw)/2};}
+function trackPos(t,r){const a=ang(t);const rm=(track.iw+track.ow)/2+r*(track.ow-track.iw)/2;return{x:track.cx+Math.cos(a)*track.rx*rm/((track.iw+track.ow)/2), y:track.cy+Math.sin(a)*track.ry*rm/((track.iw+track.ow)/2)};}
+
+const NCP=24;
+const cps=[];
+for(let i=0;i<NCP;i++){const t=i/NCP;const p=trackPos(t,0);cps.push({t:t,x:p.x,y:p.y});}
+
+class Car{
+constructor(idx,total,color,ai){this.idx=idx;this.color=color;this.ai=ai;
+const rt=idx/total;const p=trackPos(0, -0.35+rt*0.7);
+this.x=p.x;this.y=p.y;
+this.a=Math.PI/2;this.vx=0;this.vy=0;this.ang=Math.PI/2;
+this.spd=0;this.steer=0;this.trackT=0;this.lap=0;this.lastCP=0;this.cpDone=0;this.finished=false;this.place=idx+1;
+this.maxSpd=ai?(5.2+Math.random()*0.6):5.6;this.accel=0.16;this.brake=0.28;this.turnSpd=0.045;
+this.wpIdx=0;this.err=0;this.errT=0;this.len=46;this.wid=26;}
+}
+const cars=[];
+const colors=["#c8402a","#2a6cc8","#c8a02a","#3aaa5a","#8a2ac8","#2ac8c8"];
+const player=new Car(0,6,colors[0],false);cars.push(player);
+for(let i=1;i<6;i++)cars.push(new Car(i,6,colors[i],true));
+
+let state="countdown",cdTimer=3.5,raceTime=0,finishTime=0;
+
+function updateCar(c,dt){
+if(c.finished){c.vx*=0.9;c.vy*=0.9;c.x+=c.vx;c.y+=c.vy;return;}
+let gas=0,brk=0,sl=0,sr=0;
+if(!c.ai){
+gas=touch.g||keys["arrowup"]||keys["w"]?1:0;
+brk=touch.b||keys["arrowdown"]||keys["s"]?1:0;
+sl=touch.l||keys["arrowleft"]||keys["a"]?1:0;
+sr=touch.r||keys["arrowright"]||keys["d"]?1:0;
+}else{
+const tgt=trackPos(((c.lap+ (c.cpDone>=NCP?1:0))/3 + (c.cpDone%NCP)/NCP + 0.015)%1, c.err);
+const dx=tgt.x-c.x,dy=tgt.y-c.y;let ta=Math.atan2(dy,dx);
+let da=ta-c.ang;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
+if(da>0.05)sr=1;else if(da<-0.05)sl=1;
+let speedF=c.maxSpd*(1-Math.min(Math.abs(da)*0.9,0.5));
+if(c.errT>0){c.errT-=dt;speedF*=0.6;}
+else if(Math.random()<0.002){c.errT=0.8+Math.random()*0.6;c.err=(Math.random()-0.5)*0.6;}
+const fwd=(Math.cos(c.ang)*c.vx+Math.sin(c.ang)*c.vy);
+if(fwd<speedF)gas=1;else brk=0.3;}
+
+const fwd=Math.cos(c.ang)*c.vx+Math.sin(c.ang)*c.vy;
+const side=-Math.sin(c.ang)*c.vx+Math.cos(c.ang)*c.vy;
+let spd=Math.hypot(c.vx,c.vy);
+if(gas){const f=fwd+0.32*dt*60;c.vx+=Math.cos(c.ang)*0.32*dt*60;c.vy+=Math.sin(c.ang)*0.32*dt*60;}
+if(brk){const bf=0.4*dt*60;c.vx-=Math.cos(c.ang)*Math.min(bf,Math.hypot(c.vx,c.vy))*0.5;c.vy-=Math.sin(c.ang)*Math.min(bf,Math.hypot(c.vx,c.vy))*0.5;
+c.vx*=0.96;c.vy*=0.96;}
+
+const turnAmt=0.055*dt*60*(1-Math.min(spd/c.maxSpd/1.2,0.7));
+if(sl)c.ang-=turnAmt;if(sr)c.ang+=turnAmt;
+
+const maxS=c.maxSpd;
+let cs=Math.hypot(c.vx,c.vy);
+if(cs>maxS){c.vx=c.vx/cs*maxS;c.vy=c.vy/cs*maxS;}
+
+c.vx*=1-1.2*dt;c.vy*=1-1.2*dt;
+c.x+=c.vx*dt*60;c.y+=c.vy*dt*60;
+
+c.steer+=((sl?-1:0)+(sr?1:0)-c.steer)*0.2;
+
+const dx=c.x-track.cx,dy=c.y-track.cy;
+let ex=dx/(track.rx),ey=dy/(track.ry);
+let er=Math.hypot(ex,ey);
+let outer=track.ow/((track.rx+track.ry)/2);
+let inner=track.iw/((track.rx+track.ry)/2);
+if(er>outer+0.14||er<inner-0.14){
+const ang2=Math.atan2(ey,ex);const target=er>outer?outer+0.14:inner-0.14;
+const tx=track.cx+Math.cos(ang2)*target*track.rx;
+const ty=track.cy+Math.sin(ang2)*target*track.ry;
+c.x=tx+dx*0.3;c.y=ty+dy*0.3;
+c.vx*=0.4;c.vy*=0.4;
+spark(c.x,c.y);
+}
+
+for(let i=0;i<cars.length;i++){if(cars[i]===c)continue;const o=cars[i];const ddx=o.x-c.x,ddy=o.y-c.y;const d2=ddx*ddx+ddy*ddy;
+if(d2<c.len*c.len && d2>1){const d=Math.sqrt(d2);const nx=ddx/d,ny=ddy/d;const ov=(c.len-d)*0.4;
+c.x-=nx*ov;c.y-=ny*ov;o.x+=nx*ov;o.y+=ny*ov;
+const rvx=(o.vx-c.vx)*nx+(o.vy-c.vy)*ny;
+c.vx+=nx*(rvx*0.5+0.6);c.vy+=ny*(rvx*0.5+0.6);
+o.vx-=nx*(rvx*0.5);o.vy-=ny*(rvx*0.5);
+spark((c.x+o.x)/2,(c.y+o.y)/2);}}
+
+let t2=Math.atan2(dy*0.6,(dx*1.4));
+if(t2<0)t2+=Math.PI*2;
+const cpIdx=Math.floor(t2/(Math.PI*2/NCP))%NCP;
+if(cpIdx===(c.lastCP+1)%NCP || (c.lastCP===NCP-1&&cpIdx===0)){c.lastCP=cpIdx;c.cpDone++;
+if(cpIdx===0&&c.cpDone>NCP){c.lap++;c.cpDone=1;if(c.lap>=3&&!c.finished){c.finished=true;c.place=1+countFinished();}}}
+}
+
+function countFinished(){let n=0;for(const c of cars)if(c.finished)n++;return n;}
+
+const sparks=[];
+function spark(x,y){for(let i=0;i<4;i++)sparks.push({x:x,y:y,vx:(Math.random()-0.5)*6,vy:(Math.random()-0.5)*6,l:0.4,ml:0.4});}
+function updateSparks(dt){for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.x+=s.vx;s.y+=s.vy;s.vx*=0.9;s.vy*=0.9;s.l-=dt;if(s.l<=0)sparks.splice(i,1);}}
+
+function drawTrack(){
+cx.fillStyle="#3a2818";cx.fillRect(0,0,WW,WH);
+cx.fillStyle="#4a3620";
+for(let i=0;i<80;i++){const x=(i*97)%WW,y=(i*137)%WH;cx.beginPath();cx.arc(x,y,30+(i%3)*15,0,6.28);cx.fill();}
+cx.save();
+cx.beginPath();
+cx.ellipse(track.cx-6,track.cy-6,track.rx+track.ow/2*track.rx/900,track.ry+track.ow/2*track.ry/560,0,0,6.28);
+cx.fillStyle="#2a2018";cx.fill();
+cx.beginPath();cx.ellipse(track.cx+3,track.cy+3,track.rx+track.ow*0.42,track.ry+track.ow*0.42,0,0,6.28);cx.fill();
+cx.restore();
+cx.beginPath();cx.ellipse(track.cx,track.cy,track.rx+track.ow*0.44,track.ry+track.ow*0.44,0,0,6.28);
+cx.beginPath();cx.ellipse(track.cx,track.cy,track.rx+track.ow/2,track.ry+track.ow/2,0,0,6.28);cx.fillStyle="#55524a";cx.fill();
+cx.beginPath();cx.ellipse(track.cx,track.cy,track.rx-track.iw/2,track.ry-track.iw/2,0,0,6.28);cx.fillStyle="#4a3620";cx.fill();
+cx.beginPath();cx.ellipse(track.cx,track.cy,track.rx-track.iw/2-30,track.ry-track.iw/2-20,0,0,6.28);cx.fillStyle="#2a2018";cx.fill();
+cx.beginPath();cx.ellipse(track.cx,track.cy,track.rx+track.ow/2-8,track.ry+track.ow/2-8,0,0,6.28);cx.strokeStyle="#c8b898";cx.lineWidth=3;cx.setLineDash([14,10]);cx.stroke();cx.setLineDash([]);
+cx.beginPath();cx.ellipse(track.cx,track.cy,track.rx-track.iw/2+8,track.ry-track.iw/2+8,0,0,6.28);cx.strokeStyle="#c8b898";cx.lineWidth=3;cx.setLineDash([14,10]);cx.stroke();cx.setLineDash([]);
+for(let i=0;i<40;i++){const t=i/40*6.28;const px=track.cx+Math.cos(t)*(track.rx+track.ow/2+18);const py=track.cy+Math.sin(t)*(track.ry+track.ow/2+18);
+cx.fillStyle=i%2?"#111":"#eee";cx.fillRect(px-8,py-8,16,16);}
+const sf=trackPos(0,0);const sf2=trackPos(0,-0.35),sf3=trackPos(0,0.35);
+cx.save();cx.translate(sf.x,sf.y);cx.rotate(0);
+for(let k=0;k<6;k++){cx.fillStyle=k%2?"#111":"#eee";cx.fillRect(-6+k*4,sf.iw||-90,4,180);}
+cx.restore();
+cx.fillStyle="#1a0e05";
+for(let i=0;i<30;i++){const x=(i*211)%WW,y=(i*317)%WH;cx.beginPath();cx.arc(x,y,8+(i%5)*4,0,6.28);cx.fill();}
+}
+
+function drawCar(c){
+cx.save();cx.translate(c.x,c.y);cx.rotate(c.ang);
+cx.fillStyle="rgba(0,0,0,0.4)";cx.beginPath();cx.ellipse(4,4,c.len/2,c.wid/2,0,0,6.28);cx.fill();
+cx.fillStyle="#222";cx.fillRect(-c.len/2+4,-c.wid/2-2,10,5);cx.fillRect(-c.len/2+4,c.wid/2-3,10,5);
+cx.fillRect(c.len/2-14,-c.wid/2-2,10,5);cx.fillRect(c.len/2-14,c.wid/2-3,10,5);
+const gr=cx.createLinearGradient(0,-c.wid/2,0,c.wid/2);
+gr.addColorStop(0,c.color);gr.addColorStop(0.5,shade(c.color,20));gr.addColorStop(1,shade(c.color,-30));
+cx.fillStyle=gr;
+cx.beginPath();cx.moveTo(c.len/2,0);cx.lineTo(c.len/2-6,-c.wid/2+2);cx.lineTo(-c.len/2,-c.wid/2);cx.lineTo(-c.len/2,-c.wid/2+4);cx.lineTo(-c.len/2+6,-c.wid/2-3);cx.lineTo(-c.len/2+6,c.wid/2+3);cx.lineTo(-c.len/2,c.wid/2-4);cx.lineTo(-c.len/2,c.wid/2);cx.lineTo(c.len/2-6,c.wid/2-2);cx.closePath();cx.fill();
+cx.strokeStyle="rgba(0,0,0,0.5)";cx.lineWidth=1.5;cx.stroke();
+cx.fillStyle="rgba(20,25,35,0.85)";cx.beginPath();cx.ellipse(-2,0,c.len/2-10,c.wid/2-6,0,0,6.28);cx.fill();
+cx.fillStyle="rgba(120,150,180,0.4)";cx.fillRect(-8,-c.wid/2+5,6,3);cx.fillRect(-8,c.wid/2-8,6,3);
+cx.fillStyle="#111";cx.fillRect(-c.len/2-2,-c.wid/2+3,4,7);cx.fillRect(-c.len/2-2,c.wid/2-10,4,7);
+cx.fillStyle="#ffe080";cx.fillRect(c.len/2-4,-c.wid/2+3,3,4);cx.fillRect(c.len/2-4,c.wid/2-7,3,4);
+cx.fillStyle=shade(c.color,-40);cx.fillRect(-c.len/2-1,-c.wid/2-1,3,c.wid+2);
+cx.restore();
+}
+
+function shade(hex,amt){
+const n=parseInt(hex.slice(1),16);
+let r=(n>>16)+amt,g=((n>>8)&255)+amt,b=(n&255)+amt;
+r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b=Math.max(0,Math.min(255,b));
+return"rgb("+r+","+g+","+b+")";
+}
+
+let camX=player.x,camY=player.y;
+function updateCam(dt){
+const tx=player.x-W/2,ty=player.y-H/2;
+camX+=(tx-camX)*Math.min(1,dt*6);camY+=(ty-camY)*Math.min(1,dt*6);
+const maxX=Math.max(0,WW-W),maxY=Math.max(0,WH-H);
+if(WW<W)camX=(WW-W)/2;else camX=Math.max(0,Math.min(maxX,camX));
+if(WH<H)camY=(WH-H)/2;else camY=Math.max(0,Math.min(maxY,camY));
+}
+
+function getStandings(){
+const arr=cars.slice().sort((a,b)=>{if(a.finished&&!b.finished)return-1;if(b.finished&&!a.finished)return 1;
+if(a.finished&&b.finished)return a.finishT-b.finishT;
+const la=a.lap*NCP+a.cpDone,lb=b.lap*NCP+b.cpDone;return lb-la;});
+for(let i=0;i<arr.length;i++)arr[i].place=i+1;
+}
+
+let last=performance.now();
+function loop(now){
+let dt=(now-last)/1000;last=now;if(dt>0.05)dt=0.05;
+if(state==="countdown"){cdTimer-=dt;if(cdTimer<=0){state="race";}else{const n=Math.ceil(cdTimer-0.5);ovl.innerHTML=n>0?"<b>"+n+"</b>":"<b>GO!</b>";}}
+if(state==="race"){raceTime+=dt;for(const c of cars)updateCar(c,dt);updateSparks(dt);getStandings();}
+updateCam(dt);
+cx.setTransform(DPR,0,0,DPR,0,0);
+cx.clearRect(0,0,W,H);
+cx.save();cx.translate(-camX,-camY);
+drawTrack();
+for(const c of cars)drawCar(c);
+for(const s of sparks){cx.fillStyle="rgba(255,"+(150+s.l*200|0)+",50,"+s.l/s.ml+")";cx.beginPath();cx.arc(s.x,s.y,2.5,0,6.28);cx.fill();}
+cx.restore();
+drawMM();
+const cpDone=player.cpDone%NCP;
+hud.innerHTML="RONDE "+Math.min(player.lap+1,3)+"/3 &nbsp; POS "+player.place+"/6<br>SPD "+(Math.hypot(player.vx,player.vy)*18|0)+" km/u &nbsp; "+(raceTime<0?"":raceTime.toFixed(1))+"s";
+if(state==="race"&&player.finished){state="done";finishTime=raceTime;ovl.className="tap";ovl.innerHTML="FINISH! POSITIE "+player.place+"<br><small>Tijd: "+finishTime.toFixed(2)+"s · TIK OM TE HERSTARTEN</small>";ovl.onpointerdown=reset;}
+if(state==="race"&&cars.every(c=>c.finished)){state="done";ovl.className="tap";ovl.innerHTML="RACE VOORBIJ<br><small>TIK OM TE HERSTARTEN</small>";ovl.onpointerdown=reset;}
+requestAnimationFrame(loop);
+}
+
+function reset(){
+cars.length=0;
+const newP=new Car(0,6,colors[0],false);
+cars.push(newP);for(let i=1;i<6;i++)cars.push(new Car(i,6,colors[i],true));
+player.x=newP.x;player.y=newP.y;player.vx=0;player.vy=0;player.ang=newP.ang;player.lap=0;player.cpDone=0;player.lastCP=0;player.finished=false;player.finishT=0;
+for(let i=0;i<cars.length;i++){if(cars[i]!==player){cars[i].vx=0;cars[i].vy=0;}}
+raceTime=0;cdTimer=3.5;state="countdown";ovl.className="";ovl.innerHTML="<b>3</b>";
+camX=player.x-W/2;camY=player.y-H/2;
+}
+
+function drawMM(){
+const w=128,h=88;mxc.clearRect(0,0,w,h);
+mxc.fillStyle="rgba(20,14,6,0.85)";mxc.fillRect(0,0,w,h);
+mxc.strokeStyle="#5a4020";mxc.lineWidth=1;
+mxc.beginPath();mxc.ellipse(w/2,h/2,w*0.4,h*0.35,0,0,6.28);mxc.stroke();
+for(const c of cars){const mx=(c.x/WW)*w,my=(c.y/WH)*h;
+mxc.fillStyle=c===player?"#fff":c.color;mxc.beginPath();mxc.arc(mx,my,c===player?3.5:2.5,0,6.28);mxc.fill();}
+}
+
+requestAnimationFrame(loop);
+</script></body></html>
+
+FEEDBACK poging 1 (AFGEKEURD): output afgekapt op tokenlimiet (eindigt midden in code), zwart canvas, knoppen rechts buiten beeld.
+Nu: herschrijf alles GEMINIFICEERD: MAX 10.500 tekens totaal, éénletter-variabelen, geen commentaar, geen lege regels, korte CSS. Schrap decoratie als nodig; behoud race+wapens+HP+explosie/respawn+geld. Knoppenrij: 5 knoppen van 62px + 4 gaps van 6px = 334px, gecentreerd, past in 390px. Eerste frame baan+auto's zichtbaar.
+
+FEEDBACK poging 2 (AFGEKEURD): GAS-knop rechts afgesneden, auto's op grid half buiten beeld bovenaan, na 23s racen staat het veld nog vast in ronde 1 (AI komt niet langs / pile-up).
+Nu verplicht: (1) knoppen 56px, container width:100vw;box-sizing:border-box;display:flex;justify-content:center;gap:6px — alle 5 volledig zichtbaar; (2) camera zo dat speler gecentreerd is en hele grid zichtbaar bij start; (3) AI: separation + inhaal-offset, AI mag nooit langdurig vaststaan: als AI snelheid <20% max gedurende 1s, stuur hem terug naar baanmidden met extra gas; (4) HP-balk per auto apart boven elke auto, niet één doorlopende lijn; (5) max 11.500 tekens geminificeerd, behoud wapens/HP/explosie/respawn/$100 kill.
