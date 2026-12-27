@@ -1,0 +1,131 @@
+Je bent een game-developer lane. Lever ALLEEN complete werkende HTML-code, geen uitleg, geen markdown. Eén bestand, inline CSS+JS, geen externe assets. GEMINIFICEERD herschrijven (basis niet letterlijk kopiëren): MAX 11.000 tekens, geen commentaar/lege regels. Brace-balans controleren, eindig met </script></body></html>.
+
+M4 SHOP + ADVERSARY VEX: breid onderstaande M3-code uit. Behoud: menu OVAAL/NIER/ACHT, 3 banen, race/countdown/3 rondes/positie/camera/HUD/minimap, wapens VUUR/HP/explosie/respawn/$100 kill, AI rubber-banding, knoppenrij ◀ ▶ VUUR REM GAS volledig zichtbaar in 390px.
+Fix verplicht HELDERHEID: asfalt lichtgrijs (#6a6a6a), dirt bruin (#7a5636), auto's felle kleuren, GEEN donkere overlay over de baan tijdens countdown (alleen countdown-cijfer). Baan en auto's duidelijk zichtbaar in elke frame.
+Nieuw:
+- Menu krijgt 4e knop SHOP. Shop-scherm: geld, 4 upgrades met niveau-stippen en prijs: SNELHEID, PANTSER (meer HP), WAPEN (meer schade), GRIP (beter sturen). Tik koopt als geld genoeg, anders rood flitsen. Knop TERUG. Upgrades werken echt in de race.
+- Prijzengeld na finish per positie (1e $500, 2e $350, 3e $250, 4e $150, 5e $100, 6e $50) + kill-geld, getoond op finish-scherm met knoppen SHOP en MENU.
+- Save in localStorage: geld + upgrade-niveaus; reset-knop in shop.
+- Adversary "VEX": één AI-auto zwart/rood met naam VEX boven de auto, jaagt actief op de speler (stuurt naar speler als dichtbij), schiet vaker, wordt per gespeelde race iets sneller/agressiever (niveau in save).
+Antwoord = alleen volledige HTML.
+
+=== M3 BASISCODE ===
+<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>DEATH RALLY</title><style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#1a1208;font-family:system-ui,Arial,sans-serif;touch-action:none;color:#e8dcc0}
+#c{position:fixed;inset:0;display:block}
+#h{position:fixed;top:4px;left:4px;font-weight:bold;font-size:11px;text-shadow:1px 1px 2px #000;z-index:5;pointer-events:none;line-height:1.25}
+#h b{color:#c9a94e}
+#mm{position:fixed;top:4px;right:4px;width:88px;height:70px;border:2px solid #8b6b3a;background:rgba(20,14,6,.8);z-index:6;border-radius:4px}
+#bb{position:fixed;left:0;right:0;bottom:4px;display:flex;justify-content:center;gap:4px;z-index:10;pointer-events:none;padding:0 4px}
+.b{width:54px;height:54px;border-radius:50%;background:linear-gradient(180deg,#4a3a22,#2a1e10);border:3px solid #8b6b3a;color:#e8dcc0;font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:center;font-family:inherit;pointer-events:auto;padding:0;line-height:1}
+.b:active,.b.on{background:linear-gradient(180deg,#c9a94e,#8b6b3a);color:#1a1208}
+#bg{background:linear-gradient(180deg,#3a5a2a,#1e3018);border-color:#7aa84e}
+#br{background:linear-gradient(180deg,#5a2a2a,#301818);border-color:#a84e4e}
+#bf{background:linear-gradient(180deg,#7a3a2a,#401808);border-color:#e8a04e;color:#ffe080}
+#o{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;z-index:20;pointer-events:none;font-weight:bold;text-shadow:2px 2px 5px #000}
+#o.menu{pointer-events:auto;background:rgba(10,6,2,.88)}
+#o.tap{pointer-events:auto;background:rgba(10,6,2,.82);cursor:pointer}
+#o h1{font-size:42px;color:#c9a94e;letter-spacing:2px;margin-bottom:6px}
+#o p{font-size:13px;margin:8px 0}
+#o .mb{width:200px;padding:14px;margin:5px;font-size:20px;font-family:inherit;font-weight:bold;background:linear-gradient(180deg,#5a3a1a,#2a1a08);border:3px solid #c9a94e;color:#e8dcc0;border-radius:10px;touch-action:manipulation}
+#o .mb:active{background:linear-gradient(180deg,#c9a94e,#8b6b3a);color:#1a1208}
+#o b{color:#c9a94e;font-size:52px}
+#o small{font-size:15px;color:#c9a94e}
+</style></head><body>
+<canvas id="c"></canvas><div id="h"></div><canvas id="mm" width="88" height="70"></canvas>
+<div id="o"></div>
+<div id="bb"><button class="b" id="l">◀</button><button class="b" id="r">▶</button><button class="b" id="bf">VUUR</button><button class="b" id="br">REM</button><button class="b" id="bg">GAS</button></div>
+<script>
+"use strict";
+var c=document.getElementById("c"),x=c.getContext("2d"),M=document.getElementById("mm"),mc=M.getContext("2d"),H=document.getElementById("h"),O=document.getElementById("o");
+var W,Ht,DP=1;function rz(){DP=Math.min(devicePixelRatio||1,2);W=innerWidth;Ht=innerHeight;c.width=W*DP;c.height=Ht*DP;x.setTransform(DP,0,0,DP,0,0)}addEventListener("resize",rz);rz();
+var K={};addEventListener("keydown",function(e){K[e.key.toLowerCase()]=1;if(e.key==" "||e.key.indexOf("Arrow")===0)e.preventDefault()});addEventListener("keyup",function(e){K[e.key.toLowerCase()]=0});
+var T={l:0,r:0,g:0,b:0,f:0};
+function bd(id,k){var e=document.getElementById(id);e.addEventListener("pointerdown",function(v){v.preventDefault();T[k]=1;e.classList.add("on")});["pointerup","pointercancel","pointerleave"].forEach(function(ev){e.addEventListener(ev,function(v){v.preventDefault();T[k]=0;e.classList.remove("on")})})}
+bd("l","l");bd("r","r");bd("bg","g");bd("br","b");bd("bf","f");
+function mkOval(){var a=[],i,n=48;for(i=0;i<n;i++){var t=i/n*6.283;a.push({x:1600+Math.cos(t)*900,y:1200+Math.sin(t)*560})}return a}
+function mkNier(){var a=[],i,n=56;for(i=0;i<n;i++){var t=i/n*6.283;a.push({x:1600+Math.cos(t)*820,y:1200+Math.sin(t)*580+Math.sin(t*2)*180})}return a}
+function mkAcht(){var a=[],i,n=64;for(i=0;i<n;i++){var t=i/n*6.283;var s=Math.sin(t),co=Math.cos(t);a.push({x:1600+s*820,y:1200+co*580})}return a}
+var TRACKS=[{name:"OVAL",pts:mkOval()},{name:"NIER",pts:mkNier()},{name:"ACHT",pts:mkAcht()}];
+var track=TRACKS[0],WP=[],TW=0;
+function setTrack(i){track=TRACKS[i];WP=track.pts;TW=WP.length;WW=3200;WH=2400}
+var WW=3200,WH=2400;
+function wpAt(t){var f=(t%1+1)%1*TW;var i=Math.floor(f),j=(i+1)%TW,k=f-i;var a=WP[i],b=WP[j];return{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k}}
+var cars=[],player=null,bul=[],pt=[],sp=[],money=0,raceTime=0,cdT=0,state="menu",camX=0,camY=0;
+var COLORS=["#c8402a","#2a6cc8","#c8a02a","#3aaa5a","#8a2ac8","#2ac8c8"];
+var AIL=[-0.28,-0.14,0,0.14,0.28,0.14];
+function Car(i,ai){this.i=i;this.ai=ai;this.col=COLORS[i];var t=i*0.014;var lane=ai?AIL[i]:0;var p=wpAt(t);var p2=wpAt(t+0.006);var dx=p2.x-p.x,dy=p2.y-p.y;var nx=-dy/Math.hypot(dx,dy),ny=dx/Math.hypot(dx,dy);var off=lane*60;this.x=p.x+nx*off;this.y=p.y+ny*off;this.a=Math.atan2(dy,dx);this.vx=0;this.vy=0;this.lap=0;this.cp=0;this.lastCP=-1;this.hp=100;this.dead=0;this.fireCd=2;this.fin=0;this.ft=0;this.pl=i+1;this.lane=lane;this.stuck=0;this.rubber=1}
+var NP=6;
+function init(){cars=[];player=new Car(0,false);player.hp=100;cars.push(player);for(var i=1;i<NP;i++){var cc=new Car(i,true);cc.hp=100;cars.push(cc)}money=0;bul=[];pt=[];sp=[];raceTime=0;cdT=3.6;camX=player.x-W/2;camY=player.y-Ht/2;state="cd"}
+function startRace(idx){setTrack(idx);init()}
+function fb(cc){var bx=cc.x+Math.cos(cc.a)*22,by=cc.y+Math.sin(cc.a)*22;var sp2=cc.ai?(Math.random()-0.5)*0.12:0;var ba=cc.a+sp2;bul.push({x:bx,y:by,vx:Math.cos(ba)*13+cc.vx*0.4,vy:Math.sin(ba)*13+cc.vy*0.4,life:1.3,o:cc});pt.push({x:bx,y:by,vx:Math.cos(ba)*2,vy:Math.sin(ba)*2,l:0.12,ml:0.12,c:"#ffd060",s:5})}
+function hit(cc,own){cc.hp-=12;for(var i=0;i<6;i++)pt.push({x:cc.x,y:cc.y,vx:(Math.random()-0.5)*8,vy:(Math.random()-0.5)*8,l:0.4,ml:0.4,c:"#ffaa30",s:2.5});var al=Math.hypot(cc.vx,cc.vy);cc.vx-=cc.vx*0.15;cc.vy-=cc.vy*0.15;if(cc.hp<=0&&cc.dead<=0){cc.hp=0;cc.dead=2.6;for(var i=0;i<28;i++)pt.push({x:cc.x,y:cc.y,vx:(Math.random()-0.5)*12,vy:(Math.random()-0.5)*12,l:0.9+Math.random()*0.5,ml:1.4,c:i%3===0?"#222":"#ff8820",s:3+Math.random()*4});if(own===player&&cc!==player)money+=100}}
+function upd(cc,dt){
+if(cc.dead>0){cc.dead-=dt;cc.vx*=0.9;cc.vy*=0.9;cc.x+=cc.vx*dt*60;cc.y+=cc.vy*dt*60;if(cc.dead<=0){cc.dead=0;cc.hp=50;var t=((cc.lap*TW+cc.cp)/TW)%1;var p=wpAt(t);cc.x=p.x;cc.y=p.y;cc.vx=0;cc.vy=0;var nx=wpAt(t+0.01);cc.a=Math.atan2(nx.y-p.y,nx.x-p.x)}return}
+if(cc.fin){cc.vx*=0.92;cc.vy*=0.92;cc.x+=cc.vx*dt*60;cc.y+=cc.vy*dt*60;return}
+var gas=0,brk=0,sl=0,sr=0;
+if(!cc.ai){
+gas=T.g||K.arrowup||K.w?1:0;brk=T.b||K.arrowdown||K.s?1:0;sl=T.l||K.arrowleft||K.a?1:0;sr=T.r||K.arrowright||K.d?1:0;
+cc.fireCd-=dt;if((T.f||K[" "])&&cc.fireCd<=0){fb(cc);cc.fireCd=0.26}
+}else{
+var prog=((cc.lap*TW+cc.cp)/TW)%1;var la=(prog+0.018)%1;
+var lc=cc.lane;var tgt=wpAt(la);var pv=wpAt((la+0.01)%1);
+var tx=pv.x-tgt.x,ty=pv.y-tgt.y;var tn=Math.hypot(tx,ty);var nx2=-ty/tn,ny2=tx/tn;
+var txx=tgt.x+nx2*lc*60,tyy=tgt.y+ny2*lc*60;
+var dx=txx-cc.x,dy=tyy-cc.y;var ta=Math.atan2(dy,dx);var da=ta-cc.a;while(da>Math.PI)da-=6.283;while(da<-Math.PI)da+=6.283;
+if(da>0.05)sr=1;else if(da<-0.05)sl=1;
+var sp3=cc.i*0.017+0.5;var aa=(sp3)%1;var bb2=(aa+0.05)%1;var pa=wpAt(aa),pb=wpAt(bb2);var cura=Math.atan2(pb.y-pa.y,pb.x-pa.x);var p2=wpAt((aa+0.1)%1),p3=wpAt((aa+0.15)%1);var nxta=Math.atan2(p3.y-p2.y,p3.x-p2.x);var curl=Math.abs(nxta-cura);while(curl>Math.PI)curl=6.283-curl;var targetSp=5.4*(1-Math.min(curl*1.4,0.55));
+var fwd=Math.cos(cc.a)*cc.vx+Math.sin(cc.a)*cc.vy;
+if(fwd<targetSp)gas=1;
+var cs=Math.hypot(cc.vx,cc.vy);
+if(cs<0.7)cc.stuck+=dt;else cc.stuck=Math.max(0,cc.stuck-dt*2);
+if(cc.stuck>2){var mt=wpAt((prog+0.02)%1);var ma=Math.atan2(mt.y-cc.y,mt.x-cc.x);var dla=ma-cc.a;while(dla>Math.PI)dla-=6.283;while(dla<-Math.PI)dla+=6.283;cc.a+=dla*0.25;cc.x=mt.x+nx2*lc*60;cc.y=mt.y+ny2*lc*60;cc.vx=Math.cos(cc.a)*1.5;cc.vy=Math.sin(cc.a)*1.5;cc.stuck=0}
+if(raceTime>2){cc.fireCd-=dt;if(cc.fireCd<=0){var near=null,nd=99999;for(var j=0;j<cars.length;j++){var o=cars[j];if(o===cc||o.dead>0)continue;var ox=o.x-cc.x,oy=o.y-cc.y;var od=Math.hypot(ox,oy);var fx=Math.cos(cc.a),fy=Math.sin(cc.a);var dot=(ox*fx+oy*fy)/od;if(dot>0.85&&od<380&&od<nd){nd=od;near=o}}if(near){fb(cc);cc.fireCd=0.9+Math.random()*1.1}else cc.fireCd=0.5}}
+}
+var fwd=Math.cos(cc.a)*cc.vx+Math.sin(cc.a)*cc.vy;
+if(gas){cc.vx+=Math.cos(cc.a)*0.32*dt*60;cc.vy+=Math.sin(cc.a)*0.32*dt*60}
+if(brk){var bf=0.4*dt*60;cc.vx-=Math.cos(cc.a)*bf;cc.vy-=Math.sin(cc.a)*bf;cc.vx*=0.94;cc.vy*=0.94}
+var cs=Math.hypot(cc.vx,cc.vy);
+var ta2=0.05*dt*60*(1-Math.min(cs/6/1.3,0.6));
+if(sl)cc.a-=ta2;if(sr)cc.a+=ta2;
+var maxS=cc.ai?5.6*cc.rubber:5.9;
+if(cs>maxS){cc.vx=cc.vx/cs*maxS;cc.vy=cc.vy/cs*maxS}
+cc.vx*=1-1.5*dt;cc.vy*=1-1.5*dt;
+cc.x+=cc.vx*dt*60;cc.y+=cc.vy*dt*60;
+for(var k=0;k<cars.length;k++){var o=cars[k];if(o===cc||o.dead>0)continue;var ddx=o.x-cc.x,ddy=o.y-cc.y;var d2=ddx*ddx+ddy*ddy;var md=42;if(d2<md*md&&d2>0.1){var dd=Math.sqrt(d2);var nx3=ddx/dd,ny3=ddy/dd;var ov=(md-dd)*0.5;cc.x-=nx3*ov;cc.y-=ny3*ov;o.x+=nx3*ov;o.y+=ny3*ov;var rv=(o.vx-cc.vx)*nx3+(o.vy-cc.vy)*ny3;cc.vx+=nx3*(rv*0.4+0.3);cc.vy+=ny3*(rv*0.4+0.3);o.vx-=nx3*rv*0.4;o.vy-=ny3*rv*0.4;for(var s=0;s<2;s++)sp.push({x:(cc.x+o.x)/2,y:(cc.y+o.y)/2,vx:(Math.random()-0.5)*4,vy:(Math.random()-0.5)*4,l:0.3,ml:0.3})}}
+var prog2=((cc.lap*TW+cc.cp)/TW)%1;
+var best=99999,bi=0;for(var q=0;q<TW;q++){var wq=WP[q];var dq=(wq.x-cc.x)*(wq.x-cc.x)+(wq.y-cc.y)*(wq.y-cc.y);if(dq<best){best=dq;bi=q}}
+var diff=(bi-cc.lastCP+TW)%TW;
+if(diff>0&&diff<TW*0.5){cc.cp+=diff;cc.lastCP=bi;if(cc.cp>=TW){cc.lap++;cc.cp=0;cc.lastCP=bi;if(cc.lap>=3&&!cc.fin){cc.fin=1;cc.ft=raceTime}}}};
+function updBul(dt){for(var i=bul.length-1;i>=0;i--){var b=bul[i];b.x+=b.vx*dt*60;b.y+=b.vy*dt*60;b.life-=dt;var hit2=false;for(var j=0;j<cars.length;j++){var cc=cars[j];if(cc===b.o||cc.dead>0||cc.fin)continue;var dx=cc.x-b.x,dy=cc.y-b.y;if(dx*dx+dy*dy<560){hit(cc,b.o);hit2=true;break}}if(hit2||b.life<=0){for(var s=0;s<4;s++)pt.push({x:b.x,y:b.y,vx:(Math.random()-0.5)*5,vy:(Math.random()-0.5)*5,l:0.3,ml:0.3,c:"#ffcc66",s:2.2});bul.splice(i,1)}}}
+function upPt(dt){for(var i=sp.length-1;i>=0;i--){var s=sp[i];s.x+=s.vx;s.y+=s.vy;s.vx*=0.9;s.vy*=0.9;s.l-=dt;if(s.l<=0)sp.splice(i,1)}for(var i=pt.length-1;i>=0;i--){var p=pt[i];p.x+=p.vx;p.y+=p.vy;p.vx*=0.92;p.vy*=0.92;p.l-=dt;if(p.l<=0)pt.splice(i,1)}}
+function stand(){var a=cars.slice().sort(function(a,b){if(a.fin&&!b.fin)return-1;if(b.fin&&!a.fin)return 1;if(a.fin&&b.fin)return a.ft-b.ft;return (b.lap*TW+b.cp)-(a.lap*TW+a.cp)});for(var i=0;i<a.length;i++)a[i].pl=i+1;for(var i=0;i<cars.length;i++){var cc=cars[i];var rel=0;for(var j=0;j<cars.length;j++){if(cars[j]!==cc)rel+=(cars[j].lap*TW+cars[j].cp)-(cc.lap*TW+cc.cp)}cc.rubber=1+Math.max(-0.08,Math.min(0.08,rel/4000))}}
+function dt2(cc){x.save();x.translate(cc.x,cc.y);x.rotate(cc.a);x.fillStyle="rgba(0,0,0,0.45)";x.beginPath();x.ellipse(3,3,22,13,0,0,6.28);x.fill();x.fillStyle="#1a1a1a";x.fillRect(-18,-15,8,5);x.fillRect(-18,10,8,5);x.fillRect(10,-15,8,5);x.fillRect(10,10,8,5);var g=x.createLinearGradient(0,-13,0,13);g.addColorStop(0,cc.col);g.addColorStop(0.5,cc.col);g.addColorStop(1,"#000");x.fillStyle=g;x.beginPath();x.moveTo(22,0);x.lineTo(16,-12);x.lineTo(-22,-13);x.lineTo(-22,13);x.lineTo(16,12);x.closePath();x.fill();x.strokeStyle="rgba(0,0,0,0.6)";x.lineWidth=1.5;x.stroke();x.fillStyle="rgba(15,20,28,0.9)";x.beginPath();x.ellipse(-2,0,12,7,0,0,6.28);x.fill();x.fillStyle="#ffe080";x.fillRect(16,-8,4,4);x.fillRect(16,4,4,4);x.restore();
+var bw=36,bh=4,hp=Math.max(0,cc.hp)/100;x.fillStyle="rgba(0,0,0,0.7)";x.fillRect(cc.x-bw/2,cc.y+18,bw,bh+2);x.fillStyle=hp>0.5?"#3aaa5a":hp>0.25?"#c8a02a":"#c8402a";x.fillRect(cc.x-bw/2+1,cc.y+19,(bw-2)*hp,bh)}
+function draw(){x.fillStyle="#241808";x.fillRect(0,0,WW,WH);x.fillStyle="#2e1e0e";for(var i=0;i<80;i++){var px=(i*97)%WW,py=(i*137)%WH;x.beginPath();x.arc(px,py,20+(i%4)*12,0,6.28);x.fill()}x.strokeStyle="#484238";x.lineWidth=90;x.lineJoin="round";x.lineCap="round";x.beginPath();for(var i=0;i<=TW;i++){var p=WP[i%TW];if(i===0)x.moveTo(p.x,p.y);else x.lineTo(p.x,p.y)}x.stroke();x.strokeStyle="#5c5248";x.lineWidth=78;x.beginPath();for(var i=0;i<=TW;i++){var p=WP[i%TW];if(i===0)x.moveTo(p.x,p.y);else x.lineTo(p.x,p.y)}x.stroke();x.strokeStyle="#6a6055";x.lineWidth=2;x.setLineDash([10,10]);x.beginPath();for(var i=0;i<=TW;i++){var p=WP[i%TW];if(i===0)x.moveTo(p.x,p.y);else x.lineTo(p.x,p.y)}x.stroke();x.setLineDash([]);x.fillStyle="#1a0f06";for(var i=0;i<50;i++){var px=(i*211)%WW,py=(i*317)%WH;x.beginPath();x.arc(px,py,8+(i%5)*4,0,6.28);x.fill()}
+var s0=WP[0],s1=WP[1];x.save();x.translate(s0.x,s0.y);x.rotate(Math.atan2(s1.y-s0.y,s1.x-s0.x));for(var k=0;k<8;k++){x.fillStyle=k%2?"#111":"#ddd";x.fillRect(-30+k*4,-40,4,80)}x.restore()}
+function dMM(){var w=88,h=70;mc.clearRect(0,0,w,h);mc.fillStyle="rgba(20,14,6,0.85)";mc.fillRect(0,0,w,h);var sx=w/WW,sy=h/WH;for(var i=0;i<TW;i+=2){var p=WP[i];mc.fillStyle="#5a4020";mc.fillRect(p.x*sx-0.5,p.y*sy-0.5,1.5,1.5)}for(var i=0;i<cars.length;i++){var cc=cars[i];if(cc.dead>0)continue;mc.fillStyle=cc===player?"#fff":cc.col;mc.beginPath();mc.arc(cc.x*sx,cc.y*sy,cc===player?3:2.4,0,6.28);mc.fill()}}
+function loop(now){requestAnimationFrame(loop);var dt=(now-(loop.lt||now))/1000;loop.lt=now;if(dt>0.05)dt=0.05;
+if(state==="menu"){x.setTransform(DP,0,0,DP,0,0);x.clearRect(0,0,W,Ht);x.fillStyle="#1a1208";x.fillRect(0,0,W,Ht);for(var i=0;i<80;i++){x.fillStyle="rgba(60,"+(30+i%30)+",10,0.5)";x.beginPath();x.arc((i*73)%W,(i*157)%Ht,15+(i%4)*10,0,6.28);x.fill()}return}
+if(state==="cd"){cdT-=dt;if(cdT<=0){state="race";O.className="";O.innerHTML=""}else{var n=Math.ceil(cdT-0.6);O.innerHTML=n>0?"<b>"+n+"</b>":"<b>GO!</b>"}}
+if(state==="race"){raceTime+=dt;for(var i=0;i<cars.length;i++)upd(cars[i],dt);updBul(dt);upPt(dt);stand()}
+var tx=player.x-W/2,ty=player.y-Ht/2;camX+=(tx-camX)*Math.min(1,dt*7);camY+=(ty-camY)*Math.min(1,dt*7);
+x.setTransform(DP,0,0,DP,0,0);x.clearRect(0,0,W,Ht);x.save();x.translate(-camX,-camY);draw();for(var i=0;i<cars.length;i++){if(cars[i].dead>0){x.globalAlpha=Math.max(0,cars[i].dead/2.6);x.fillStyle="#333";x.beginPath();x.arc(cars[i].x,cars[i].y,15,0,6.28);x.fill();x.globalAlpha=1}else dt2(cars[i])}
+for(var i=0;i<pt.length;i++){var p=pt[i];x.globalAlpha=Math.max(0,p.l/p.ml);x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,p.s||3,0,6.28);x.fill()}x.globalAlpha=1;
+for(var i=0;i<sp.length;i++){var s=sp[i];x.fillStyle="rgba(255,"+(150+s.l*200|0)+",50,"+s.l/s.ml+")";x.beginPath();x.arc(s.x,s.y,2.5,0,6.28);x.fill()}
+for(var i=0;i<bul.length;i++){var b=bul[i];x.strokeStyle="#ffe060";x.lineWidth=2;x.beginPath();x.moveTo(b.x,b.y);x.lineTo(b.x-b.vx*0.04,b.y-b.vy*0.04);x.stroke();x.fillStyle="#fff8a0";x.beginPath();x.arc(b.x,b.y,2,0,6.28);x.fill()}
+x.restore();dMM();
+var mph=Math.hypot(player.vx,player.vy)*18|0;
+H.innerHTML="<b>R "+(Math.min(player.lap+1,3))+"/3</b> POS "+player.pl+"/6<br>SPD "+mph+" T "+(state==="race"?raceTime.toFixed(1):"0")+"s<br>HP "+Math.max(0,player.hp|0)+" <b>$"+money+"</b>";
+if(state==="race"&&player.fin){state="done";O.className="tap";O.innerHTML="FINISH! P"+player.pl+"<br><small>Tijd "+player.ft.toFixed(2)+"s · $"+money+"</small><br><small>TIK VOOR MENU</small>";O.onpointerdown=toMenu}
+if(state==="done"){O.onpointerdown=toMenu}}
+function toMenu(){state="menu";O.className="menu";O.onpointerdown=null;O.innerHTML="<h1>DEATH RALLY</h1><p>KIES BAAN</p><button class='mb' id='b1'>OVAAL</button><button class='mb' id='b2'>NIER</button><button class='mb' id='b3'>ACHT</button>";document.getElementById("b1").onclick=function(){startRace(0)};document.getElementById("b2").onclick=function(){startRace(1)};document.getElementById("b3").onclick=function(){startRace(2)}}
+toMenu();requestAnimationFrame(loop);
+</script></body></html>
+
+FEEDBACK poging 1 (AFGEKEURD): weer afgekapt op tokenlimiet (~18.000 tekens ondanks limiet 11.000).
+Nu HARD: MAX 8.500 tekens totaal. Tel mee terwijl je schrijft. CSS max 700 tekens. Functie/variabelenamen 1-2 letters. Geen decoratie, geen minimap (schrappen mag), geen deeltjes behalve simpele explosie-cirkels. Features die MOETEN blijven: menu+3 banen, race 3 rondes, wapens/HP/respawn, shop 4 upgrades+save, prijzengeld, VEX. Helder: asfalt #6a6a6a, dirt #7a5636. Volledig eindigen met </html> is belangrijker dan alles andere.
+
+FEEDBACK poging 2: menu/shop/VEX werken, maar HELDERHEID nog steeds fout: baan en dirt bijna zwart, countdown met donkere overlay, off-track is zwart gat. AFGEKEURD op alleen dit punt.
+Poging 3: behoud alle features exact, verander alleen het palet: dirt-achtergrond #7a5636, asfalt #6e6e6e met witte randlijnen, GEEN donkere overlay tijdens countdown (alleen cijfer), auto's fel (rood/blauw/geel/groen/paars/cyaan, VEX zwart-rood), HUD-tekst wit met schaduw. Off-track = zichtbare dirt + afremmen. Max 12.000 tekens, volledig eindigen.
