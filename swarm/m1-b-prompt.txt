@@ -1,0 +1,25 @@
+Je bent een game-developer lane. Lever ALLEEN complete werkende HTML-code, geen uitleg, geen markdown-fences. Eén bestand index.html, inline CSS+JS, geen externe assets/libraries/fonts.
+
+M1 CORE RACE — variant B "ARCADE": top-down racing, mobiel portret 390x844, canvas fullscreen, fel en speels arcade-uiterlijk.
+Verplicht:
+- Race start DIRECT bij laden (geen menu dat blokkeert): countdown 3-2-1-GO als overlay, auto's meteen zichtbaar op de grid.
+- Ovaal circuit, brede baan met rood-witte kerbstones, fel groen gras, heldere kleuren, start/finish-lijn, vlaggen/bomen als decoratie.
+- Speler + 5 AI-auto's, elk herkenbaar top-down getekend (carrosserie, cockpit, spoiler, wielen, koplampen), felle verschillende kleuren, schaduw.
+- Camera volgt speler vloeiend (wereld groter dan scherm), minimap rechtsboven met stippen.
+- Physics: gas/rem/sturen met snelheid-afhankelijke stuurhoek, licht drift-gevoel, botsen met baanrand vertraagt + vonken, auto-auto botsing duwt weg.
+- AI rijdt de racing line met waypoint-sturing, varieert snelheid.
+- HUD: ronde x/3, positie x/6, snelheid km/u, racetijd.
+- Touch-knoppen: links/rechts linksonder, GAS en REM rechtsonder, groot, multitouch (pointer events). Toetsenbord: pijltjes/WASD.
+- Checkpoints rond het circuit voor correcte positie/rondes. Finish na 3 rondes: eindpositie-overlay + tik om opnieuw te starten.
+- requestAnimationFrame met delta-clamp, resize-handler, devicePixelRatio max 2.
+- Robuust: geen undefined vars. Max ~650 regels.
+Antwoord = alleen de volledige HTML vanaf <!DOCTYPE html> tot </html>.
+
+HARDE EISEN: totaal MAX 13.000 tekens, max 420 regels, zeer compacte code (korte namen, weinig whitespace, geen commentaar), anders wordt je output afgekapt en afgekeurd. Alle 4 knoppen volledig binnen 390px breedte. Eindig gegarandeerd met </script></body></html>. Liever minder decoratie dan afkapping.
+Extra: knoppen in één flex-balk onderaan (position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:12px), eerste frame toont meteen baan + alle 6 auto's + countdown, controleer brace-balans (elke { heeft een }).
+
+FEEDBACK poging 1 (AFGEKEURD): rechts alleen een "B"-knop zichtbaar (GAS/REM gestapeld en buiten beeld), minimap rechtsboven afgesneden, positie toont 0/6, auto's te klein.
+Nu verplicht: (1) ALLE knoppen in ÉÉN rij onderaan, hoogte max 76px: ◀ ▶ links, REM en GAS rechts naast elkaar (niet gestapeld), labels exact "REM" en "GAS"; (2) minimap volledig binnen scherm (right:8px, breedte max 90px); (3) positie altijd 1..6; (4) auto's minstens 48x26px op scherm; (5) speler start midden op de baan, camera gecentreerd op speler; (6) max 12.500 tekens, brace-balans controleren.
+
+FEEDBACK poging 2 (AFGEKEURD): zwart canvas door runtime-fout, GAS-knop buiten beeld rechts, 20.269 tekens ondanks limiet.
+LAATSTE KANS, versimpel drastisch: MAX 9.000 tekens totaal. Baan = één dikke ovale lijn (stroke) op gras, geen decoratie. Knoppen exact 64px breed, gap 8px, 4 stuks in één rij: ◀ ▶ REM GAS — reken na: past in 390px. Teken in draw() eerst achtergrond, dan baan, dan auto's; geen enkele functie mag een ongedefinieerde variabele gebruiken. Initialiseer alles vóór de eerste frame. Countdown mag, maar baan+auto's zichtbaar vanaf frame 1.

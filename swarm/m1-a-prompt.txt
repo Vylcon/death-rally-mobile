@@ -1,0 +1,22 @@
+Je bent een game-developer lane. Lever ALLEEN complete werkende HTML-code, geen uitleg, geen markdown-fences. Eén bestand index.html, inline CSS+JS, geen externe assets/libraries/fonts.
+
+M1 CORE RACE — variant A "GRITTY": top-down combat-racing in de geest van Death Rally Classic, mobiel portret 390x844, canvas fullscreen.
+Verplicht:
+- Race start DIRECT bij laden (geen menu dat blokkeert): countdown 3-2-1-GO als overlay, auto's meteen zichtbaar op de grid.
+- Ovaal circuit, brede asfaltbaan met bandenstapel-randen, donkere gritty sfeer: roestbruin/zand/grind ondergrond, versleten asfalt met scheuren en olievlekken, start/finish-lijn, tribune-achtige details mag.
+- Speler + 5 AI-auto's, elk herkenbaar top-down getekend (carrosserie, cockpit, spoiler, wielen, koplampen), verschillende kleuren, schaduw.
+- Camera volgt speler vloeiend (wereld groter dan scherm), minimap rechtsboven met stippen.
+- Physics: gas/rem/sturen met snelheid-afhankelijke stuurhoek, drift-gevoel (velocity vs heading), botsen met baanrand vertraagt + vonken, auto-auto botsing duwt weg.
+- AI rijdt de racing line met waypoint-sturing, varieert snelheid, maakt soms fouten.
+- HUD: ronde x/3, positie x/6, snelheid km/u, racetijd.
+- Touch-knoppen: links/rechts linksonder, GAS en REM rechtsonder, groot genoeg, multitouch (pointer events, meerdere tegelijk). Toetsenbord: pijltjes/WASD.
+- Checkpoints rond het circuit zodat positie/rondes correct tellen (geen vals afsnijden). Finish na 3 rondes: eindpositie-overlay + tik om opnieuw te starten.
+- requestAnimationFrame met delta-clamp, resize-handler, devicePixelRatio max 2.
+- Robuust: geen undefined vars, alles gedefinieerd voor gebruik. Max ~650 regels, compact maar leesbaar.
+Antwoord = alleen de volledige HTML vanaf <!DOCTYPE html> tot </html>.
+
+FEEDBACK op vorige poging (AFGEKEURD): output werd afgekapt op de tokenlimiet (geen </html>), canvas bleef zwart, GAS-knop viel buiten het scherm rechts.
+HARDE EISEN nu: totaal MAX 13.000 tekens, max 420 regels, zeer compacte code (korte namen, weinig whitespace, geen commentaar). Alle 4 knoppen volledig binnen 390px breedte. Eindig gegarandeerd met </script></body></html>. Liever minder decoratie dan afkapping.
+
+FEEDBACK poging 2 (AFGEKEURD): JS-syntaxfout "Unexpected token }" (extra sluitaccolade), canvas zwart/leeg, GAS/REM-knoppen rechts buiten beeld.
+Nu verplicht: (1) controleer mentaal dat elke { een } heeft, schrijf eenvoudige vlakke functies; (2) knoppen in één flex-balk onderaan: position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:12px — alles zichtbaar binnen 390px; (3) eerste frame toont meteen baan + alle 6 auto's + countdown; (4) camera gecentreerd op speler met clamp; (5) max 12.000 tekens.
