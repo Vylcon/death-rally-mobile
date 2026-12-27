@@ -171,7 +171,7 @@ function damage(victim,owner,dmg){if(victim.dead>0||victim.finished)return;victi
   buzz(120);
   if(owner&&owner.isP&&!victim.isP){money+=100;raceKills++;}}}
 
-/* Physics-tuning mede via Vaaya (26 dec): laterale grip, drift-drempel, botsingsrestitutie */
+/* Probe-lus 27 dec: variant A gritty gfx + variant B stuur/drift tuning, compose op screenshot-bewijs probe-a/b.png */
 function driveCar(c,steer,gas,brake,dt){
  const fx=Math.cos(c.angle),fy=Math.sin(c.angle),rx=-fy,ry=fx;
  let vf=c.vx*fx+c.vy*fy,vr=c.vx*rx+c.vy*ry;
@@ -183,12 +183,12 @@ function driveCar(c,steer,gas,brake,dt){
  if(brake){if(vf>25)vf-=950*dt;else vf=Math.max(vf-320*dt,-165);}
  vf-=vf*(offroad?.85:.16)*dt;vf-=vf*Math.abs(vf)*.00012*dt;
  // sturen: richting draait echt, minder bij topsnelheid, alleen rijdend
- const steerRate=(2.75-Math.min(Math.abs(vf),560)/560*1.15)*(c.oil>0?1.35:1);
+ const steerRate=(3.05-Math.min(Math.abs(vf),560)/560*1.15)*(c.oil>0?1.35:1);
  if(Math.abs(vf)>8)c.angle+=steer*steerRate*dt*Math.sign(vf);
  c.steerVis=lerp(c.steerVis,steer,.35);
  // grip: zijwaartse snelheid wegdempen; rem+stuur of olie = drift
  let grip=c.isP?7.5+1.1*SAVE.up.grip:7.2;
- if(brake&&Math.abs(steer)>0&&Math.abs(vf)>180)grip=2.6;
+ if(brake&&Math.abs(steer)>0&&Math.abs(vf)>180)grip=2.2;
  if(c.oil>0)grip=1.1;
  if(offroad)grip=Math.min(grip,4.5);
  vr*=Math.exp(-grip*dt);
