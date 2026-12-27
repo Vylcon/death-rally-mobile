@@ -11,3 +11,5 @@ Single-file `index.html`, canvas 2D, telefoon eerst (390×844 screenshot-poort p
 
 Acceptatie per milestone: screenshot telefoonformaat niet-leeg + geen console-errors (autotest-state), commit/push.
 Eerlijk: echte iPhone-test (multitouch/geluid) blijft Joris; headless dekt logica/render.
+
+- M6 origineel-richting (27 dec 2026): vrije top-down physics (draaiend sturen, GAS/REM apart, drift via laterale grip, muur-/auto-botsingen met vonken en schade), scrollende camera + minimap, donkere gritty gfx, bandensporen, rook, olie/minen/explosieve vaten, wapen voorop, metalen HUD met ARMOR-balk. Tuning mede via Vaaya-lane.
